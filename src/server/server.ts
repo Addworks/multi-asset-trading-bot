@@ -1,0 +1,332 @@
+import express from 'express';
+import cors from 'cors';
+import http from 'http';
+import { WebSocketServer, WebSocket } from 'ws';
+import path from 'path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'url';
+import { eventBus } from '../core/events.js';
+import { PortfolioTracker } from '../core/portfolio.js';
+import { RiskManager } from '../core/risk.js';
+import { StrategyRegistry } from '../strategies/registry.js';
+import { BacktestEngine } from '../backtest/engine.js';
+import { PaperExchangeAdapter } from '../adapters/paper/index.js';
+import { BaseExchangeAdapter } from '../adapters/base.js';
+import { AssetClass, Signal, TimeFrame } from '../core/types.js';
+import { TimeframeAggregator } from '../core/mtf.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+export interface ServerContext {
+  portfolio: PortfolioTracker;
+  riskManager: RiskManager;
+  paperAdapter?: PaperExchangeAdapter;
+  adapters?: Map<AssetClass, BaseExchangeAdapter>;
+  getMtfSnapshots?: () => any[];
+  serverless?: boolean;
+}
+
+export function createServer(context: ServerContext) {
+  const app = express();
+  const server = http.createServer(app);
+  const wss = context.serverless ? null : new WebSocketServer({ server });
+
+  app.use(cors());
+  app.use(express.json());
+
+  // Engine configuration state
+  let autoExecuteSignals = true; // true = Autonomous, false = Copilot/Approval Mode
+  const pendingSignals = new Map<string, Signal & { id: string; timestamp: number }>();
+
+  // Serve static dashboard UI
+  const candidates = [
+    path.join(__dirname, 'static'),
+    path.join(process.cwd(), 'dist', 'server', 'static'),
+    path.join(process.cwd(), 'src', 'server', 'static')
+  ];
+  const staticPath = candidates.find(p => fs.existsSync(p)) ?? candidates[0];
+  app.use(express.static(staticPath));
+
+  app.get('/', (_req, res) => {
+    const indexPath = path.join(staticPath, 'index.html');
+    if (fs.existsSync(indexPath)) {
+      res.sendFile(indexPath);
+    } else {
+      res.status(404).send('Dashboard UI not found');
+    }
+  });
+
+  // --- REST API Endpoints ---
+
+  // Health and System Overview
+  app.get('/api/status', (req, res) => {
+    const cb = context.riskManager.isCircuitBreakerActive();
+    res.json({
+      status: 'ONLINE',
+      timestamp: Date.now(),
+      autoExecuteSignals,
+      circuitBreaker: cb,
+      riskSettings: context.riskManager.getSettings(),
+      availableStrategies: StrategyRegistry.getAvailableStrategies(),
+      pendingSignalsCount: pendingSignals.size
+    });
+  });
+
+  // Toggle Execution Mode: Autonomous vs Copilot (Manual Approval)
+  app.post('/api/settings/mode', (req, res) => {
+    const { autoExecute } = req.body;
+    if (typeof autoExecute === 'boolean') {
+      autoExecuteSignals = autoExecute;
+      eventBus.emit('log', 'info', `Execution mode switched to: ${autoExecute ? 'AUTONOMOUS' : 'COPILOT (MANUAL APPROVAL)'}`);
+      broadcast('MODE_CHANGED', { autoExecuteSignals });
+      res.json({ success: true, autoExecuteSignals });
+    } else {
+      res.status(400).json({ error: 'Missing or invalid autoExecute boolean parameter' });
+    }
+  });
+
+  // Portfolio & Positions
+  app.get('/api/portfolio', (req, res) => {
+    res.json(context.portfolio.getSummary());
+  });
+
+  // Multi-Timeframe Confluence Matrix Status (D1/H4/H1/M15/M5/M1)
+  app.get('/api/mtf-status', (req, res) => {
+    const snapshots = context.getMtfSnapshots ? context.getMtfSnapshots() : [];
+    res.json(snapshots);
+  });
+
+  // Trade History
+  app.get('/api/trades', (req, res) => {
+    res.json(context.portfolio.getTradeHistory());
+  });
+
+  // Circuit Breaker Control
+  app.post('/api/circuit-breaker/reset', (req, res) => {
+    context.riskManager.resetCircuitBreaker();
+    res.json({ success: true, message: 'Circuit breaker reset successfully' });
+  });
+
+  app.post('/api/circuit-breaker/trip', (req, res) => {
+    const reason = req.body.reason || 'Manual emergency stop triggered via Dashboard';
+    context.riskManager.tripCircuitBreaker(reason);
+    res.json({ success: true, message: 'Emergency stop activated' });
+  });
+
+  // List Pending Signals (Awaiting User Selection / Approval)
+  app.get('/api/signals/pending', (req, res) => {
+    res.json(Array.from(pendingSignals.values()));
+  });
+
+  // Approve and Execute a Specific Pending Signal
+  app.post('/api/signals/approve', async (req, res) => {
+    const { signalId } = req.body;
+    const signalItem = pendingSignals.get(signalId);
+    if (!signalItem) {
+      return res.status(404).json({ error: `Signal ${signalId} not found or expired` });
+    }
+
+    try {
+      const adapter = context.adapters?.get(signalItem.assetClass) ?? context.paperAdapter;
+      const ticker = adapter ? await adapter.fetchTicker(signalItem.symbol) : { last: signalItem.targetPrice ?? 100 };
+      const currentPrice = ticker.last;
+
+      const riskCheck = context.riskManager.validateSignal(signalItem, context.portfolio.getPositions(), currentPrice);
+      if (!riskCheck.allowed) {
+        return res.status(400).json({ error: `Risk check rejected: ${riskCheck.reason}` });
+      }
+
+      const amount = riskCheck.adjustedAmount || 1;
+      const pos = context.portfolio.openPosition(
+        signalItem.symbol,
+        signalItem.assetClass,
+        'manual_approval',
+        signalItem.action === 'BUY' ? 'LONG' : 'SHORT',
+        amount,
+        currentPrice,
+        riskCheck.stopLoss,
+        riskCheck.takeProfit
+      );
+
+      pendingSignals.delete(signalId);
+      broadcast('SIGNAL_APPROVED', { signalId, position: pos });
+      res.json({ success: true, message: 'Trade executed successfully', position: pos });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Dismiss a Pending Signal
+  app.post('/api/signals/dismiss', (req, res) => {
+    const { signalId } = req.body;
+    pendingSignals.delete(signalId);
+    broadcast('SIGNAL_DISMISSED', { signalId });
+    res.json({ success: true });
+  });
+
+  // Place Specific Manual Trade (Order Ticket)
+  app.post('/api/orders', async (req, res) => {
+    try {
+      const {
+        symbol,
+        assetClass = 'CRYPTO' as AssetClass,
+        side, // 'BUY' or 'SELL'
+        type = 'MARKET',
+        amount,
+        price,
+        stopLoss,
+        takeProfit
+      } = req.body;
+
+      if (!symbol || !side || !amount) {
+        return res.status(400).json({ error: 'symbol, side (BUY/SELL), and amount are required.' });
+      }
+
+      const adapter = context.adapters?.get(assetClass) ?? context.paperAdapter;
+      const ticker = adapter ? await adapter.fetchTicker(symbol) : { last: price || 100 };
+      const marketPrice = ticker.last || price || 100;
+      const executionPrice = type === 'LIMIT' && price ? price : marketPrice;
+
+      // Risk Manager pre-flight validation
+      const preFlight = context.riskManager.validateOrder({ amount, price: executionPrice }, marketPrice);
+      if (!preFlight.valid) {
+        return res.status(400).json({ error: `Risk rejection: ${preFlight.reason}` });
+      }
+
+      // Check balance
+      const requiredCost = executionPrice * amount;
+      const freeBal = context.portfolio.getBalance('USD').free;
+      if (side === 'BUY' && requiredCost > freeBal) {
+        return res.status(400).json({ error: `Insufficient USD balance. Required: $${requiredCost.toFixed(2)}, Available: $${freeBal.toFixed(2)}` });
+      }
+
+      // Execute order & open position
+      const position = context.portfolio.openPosition(
+        symbol,
+        assetClass,
+        adapter?.exchangeId || 'manual',
+        side === 'BUY' ? 'LONG' : 'SHORT',
+        amount,
+        executionPrice,
+        stopLoss,
+        takeProfit
+      );
+
+      eventBus.emit('log', 'info', `User manual trade executed: ${side} ${amount} ${symbol} @ $${executionPrice}`);
+      res.json({ success: true, position });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Execute Backtest on Demand
+  app.post('/api/backtest', async (req, res) => {
+    try {
+      const {
+        strategyId = 'momentum-rsi',
+        symbol = 'BTC/USDT',
+        assetClass = 'CRYPTO' as AssetClass,
+        timeframe = '1h' as TimeFrame,
+        bars = 300,
+        initialBalance = 10000,
+        strategyParams = {}
+      } = req.body;
+
+      const strategy = StrategyRegistry.create(strategyId, [symbol], assetClass, strategyParams);
+      const engine = new BacktestEngine(strategy, {
+        symbol,
+        assetClass,
+        timeframe,
+        initialBalance
+      });
+
+      const adapter = context.paperAdapter ?? new PaperExchangeAdapter('sim', assetClass);
+      const candles = await adapter.fetchCandles(symbol, timeframe, bars);
+
+      let mtfSeed = undefined;
+      if (strategyId === 'mtf-scalping' && candles.length > 0) {
+        mtfSeed = await TimeframeAggregator.seedFromAdapter(
+          (tf, limit) => adapter.fetchCandles(symbol, tf, limit),
+          candles[0].timestamp
+        );
+      }
+
+      const result = await engine.run(candles, mtfSeed);
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Close Position Manually
+  app.post('/api/positions/close', (req, res) => {
+    const { symbol } = req.body;
+    const pos = context.portfolio.getPosition(symbol);
+    if (!pos) {
+      return res.status(404).json({ error: `No active position for ${symbol}` });
+    }
+
+    const currentPrice = pos.currentPrice || pos.entryPrice;
+    const result = context.portfolio.closePosition(symbol, currentPrice, 0, 'Manual user close from dashboard');
+    res.json({ success: true, result });
+  });
+
+  // --- WebSocket Streaming ---
+  const activeSockets = new Set<WebSocket>();
+
+  if (wss) {
+    wss.on('connection', (ws) => {
+      activeSockets.add(ws);
+
+      // Send initial snapshot
+      ws.send(JSON.stringify({
+        type: 'SNAPSHOT',
+        autoExecuteSignals,
+        portfolio: context.portfolio.getSummary(),
+        circuitBreaker: context.riskManager.isCircuitBreakerActive(),
+        pendingSignals: Array.from(pendingSignals.values())
+      }));
+
+      ws.on('close', () => {
+        activeSockets.delete(ws);
+      });
+    });
+  }
+
+  const broadcast = (type: string, data: any) => {
+    const payload = JSON.stringify({ type, data, timestamp: Date.now() });
+    for (const ws of activeSockets) {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(payload);
+      }
+    }
+  };
+
+  // Signal Router: Store in pending list if copilot mode, or forward for auto-execution
+  eventBus.on('signal', (sig) => {
+    const signalId = `sig_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const signalItem = { ...sig, id: signalId, timestamp: Date.now() };
+
+    if (!autoExecuteSignals) {
+      pendingSignals.set(signalId, signalItem);
+      // Auto-expire signals after 5 minutes
+      setTimeout(() => pendingSignals.delete(signalId), 5 * 60 * 1000);
+      broadcast('SIGNAL_PENDING', signalItem);
+    } else {
+      broadcast('SIGNAL', sig);
+    }
+  });
+
+  // Forward event bus messages to all connected WebSockets
+  eventBus.on('mtf:snapshot', (snap) => broadcast('MTF_SNAPSHOT', snap));
+  eventBus.on('position:opened', (pos) => broadcast('POSITION_OPENED', pos));
+  eventBus.on('position:updated', (pos) => broadcast('POSITION_UPDATED', pos));
+  eventBus.on('position:closed', (pos, pnl) => broadcast('POSITION_CLOSED', { pos, pnl }));
+  eventBus.on('order:filled', (order) => broadcast('ORDER_FILLED', order));
+  eventBus.on('trade:executed', (trade) => broadcast('TRADE_EXECUTED', trade));
+  eventBus.on('risk:breach', (rule, details) => broadcast('RISK_BREACH', { rule, details }));
+  eventBus.on('risk:circuit_breaker', (active, reason) => broadcast('CIRCUIT_BREAKER_CHANGE', { active, reason }));
+
+  return { app, server, getAutoExecute: () => autoExecuteSignals };
+}

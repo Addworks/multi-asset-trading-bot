@@ -1,0 +1,49 @@
+{
+  "name": "multi-asset-trading-bot",
+  "version": "1.0.0",
+  "description": "Enterprise-grade multi-asset algorithmic trading bot supporting Crypto (CCXT), Equities (Alpaca/IBKR), and Forex with Paper Trading, Backtesting, and Live Execution",
+  "main": "dist/cli/index.js",
+  "type": "module",
+  "scripts": {
+    "build": "tsc && node -e \"import('node:fs').then(fs => fs.cpSync('src/server/static', 'dist/server/static', { recursive: true }))\"",
+    "start": "node dist/cli/index.js",
+    "dev": "tsx src/cli/index.ts",
+    "paper": "tsx src/cli/index.ts paper",
+    "backtest": "tsx src/cli/index.ts backtest",
+    "dashboard": "tsx src/cli/index.ts dashboard",
+    "test": "tsx --test tests/**/*.test.ts"
+  },
+  "keywords": [
+    "trading-bot",
+    "algorithmic-trading",
+    "crypto",
+    "forex",
+    "equities",
+    "ccxt",
+    "alpaca",
+    "backtesting",
+    "paper-trading"
+  ],
+  "author": "Antigravity",
+  "license": "MIT",
+  "dependencies": {
+    "ccxt": "^4.4.52",
+    "chalk": "^5.4.1",
+    "cli-table3": "^0.6.5",
+    "commander": "^13.1.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "eventemitter3": "^5.0.1",
+    "express": "^4.21.2",
+    "ws": "^8.18.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.13.1",
+    "@types/ws": "^8.5.14",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3"
+  }
+}

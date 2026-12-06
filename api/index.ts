@@ -1,0 +1,66 @@
+import { PortfolioTracker } from '../src/core/portfolio.js';
+import { RiskManager } from '../src/core/risk.js';
+import { PaperExchangeAdapter } from '../src/adapters/paper/index.js';
+import { TimeframeAggregator } from '../src/core/mtf.js';
+import { MtfTdiSuperTrendStrategy } from '../src/strategies/mtf-tdi-supertrend.js';
+import { createServer } from '../src/server/server.js';
+import { AssetClass } from '../src/core/types.js';
+
+const portfolio = new PortfolioTracker(100000, 'USD');
+const riskManager = new RiskManager({
+  maxPositionSizeUsd: 15000,
+  maxDrawdownPercent: 8.0,
+  riskPerTradePercent: 1.5,
+  dailyLossLimitUsd: 1500
+}, 100000);
+
+const paperAdapter = new PaperExchangeAdapter('vercel_paper', 'CRYPTO', 100000);
+const cryptoMtf = new MtfTdiSuperTrendStrategy(['BTC/USDT', 'ETH/USDT'], 'CRYPTO');
+const equityMtf = new MtfTdiSuperTrendStrategy(['AAPL', 'TSLA'], 'EQUITY');
+const forexMtf = new MtfTdiSuperTrendStrategy(['EUR/USD', 'GBP/USD'], 'FOREX');
+
+let warmedUp = false;
+async function ensureWarmup() {
+  if (warmedUp) return;
+  warmedUp = true;
+
+  const watchlist: Array<{ sym: string; asset: AssetClass; price: number; strat: MtfTdiSuperTrendStrategy }> = [
+    { sym: 'BTC/USDT', asset: 'CRYPTO', price: 65000, strat: cryptoMtf },
+    { sym: 'ETH/USDT', asset: 'CRYPTO', price: 3400, strat: cryptoMtf },
+    { sym: 'AAPL', asset: 'EQUITY', price: 185, strat: equityMtf },
+    { sym: 'TSLA', asset: 'EQUITY', price: 220, strat: equityMtf },
+    { sym: 'EUR/USD', asset: 'FOREX', price: 1.085, strat: forexMtf }
+  ];
+
+  await paperAdapter.initialize();
+  for (const item of watchlist) {
+    paperAdapter.setMarketPrice(item.sym, item.price);
+    const mtfMap = await TimeframeAggregator.seedFromAdapter(
+      (tf, limit) => paperAdapter.fetchCandles(item.sym, tf, limit)
+    );
+    const latestM1 = mtfMap['1m']?.[mtfMap['1m'].length - 1];
+    if (latestM1) {
+      await item.strat.onMultiTimeframeCandle(item.sym, latestM1, mtfMap);
+    }
+  }
+}
+
+const getMtfSnapshots = () => [
+  ...cryptoMtf.getLatestSnapshots(),
+  ...equityMtf.getLatestSnapshots(),
+  ...forexMtf.getLatestSnapshots()
+];
+
+const { app } = createServer({
+  portfolio,
+  riskManager,
+  paperAdapter,
+  getMtfSnapshots,
+  serverless: true
+});
+
+// Ensure MTF matrix and prices are warmed up on cold start
+export default async function handler(req: any, res: any) {
+  await ensureWarmup();
+  return app(req, res);
+}

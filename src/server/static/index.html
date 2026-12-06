@@ -1,0 +1,1530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ApexTrade | Multi-Asset Algorithmic Platform</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --card-bg: #151922;
+      --card-border: #232a3b;
+      --card-border-hover: #374259;
+      --text-main: #f0f4fc;
+      --text-muted: #8b9bb4;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --green: #10b981;
+      --green-glow: rgba(16, 185, 129, 0.2);
+      --red: #ef4444;
+      --red-glow: rgba(239, 68, 68, 0.2);
+      --warning: #f59e0b;
+      --tag-crypto: #8b5cf6;
+      --tag-equity: #06b6d4;
+      --tag-forex: #f97316;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    body { background: var(--bg); color: var(--text-main); min-height: 100vh; padding: 24px; }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--card-border);
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-logo {
+      font-size: 24px;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+    }
+    .brand-title { font-size: 20px; font-weight: 700; letter-spacing: -0.5px; }
+    
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--green);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .header-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+
+    .mode-toggle {
+      display: flex;
+      background: #0b0e14;
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 3px;
+    }
+    .mode-btn {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .mode-btn.active {
+      background: var(--accent);
+      color: white;
+      box-shadow: 0 2px 8px rgba(59, 130, 246, 0.4);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: white;
+      box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+    }
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.2);
+      color: var(--red);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+    .btn-danger:hover {
+      background: var(--red);
+      color: white;
+    }
+    .btn-success {
+      background: rgba(16, 185, 129, 0.2);
+      color: var(--green);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+    .btn-success:hover {
+      background: var(--green);
+      color: white;
+    }
+
+    /* Filter Bar Styles */
+    .filter-wrapper {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .filter-pills {
+      display: flex;
+      gap: 8px;
+      background: var(--card-bg);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--card-border);
+    }
+    .filter-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .filter-pill:hover {
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .filter-pill.active {
+      background: #232a3b;
+      color: var(--text-main);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+    }
+    .filter-count {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.1);
+    }
+    .filter-pill.active .filter-count {
+      background: var(--accent);
+      color: white;
+    }
+
+    .dot-crypto { width: 8px; height: 8px; border-radius: 50%; background: var(--tag-crypto); display: inline-block; }
+    .dot-equity { width: 8px; height: 8px; border-radius: 50%; background: var(--tag-equity); display: inline-block; }
+    .dot-forex { width: 8px; height: 8px; border-radius: 50%; background: var(--tag-forex); display: inline-block; }
+
+    .grid-metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 20px;
+      transition: border-color 0.2s;
+    }
+    .card:hover {
+      border-color: var(--card-border-hover);
+    }
+
+    .metric-title { font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .metric-value { font-size: 26px; font-weight: 700; margin-top: 8px; }
+    .metric-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+    .pnl-pos { color: var(--green); }
+    .pnl-neg { color: var(--red); }
+
+    .dashboard-layout {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+    @media (max-width: 1024px) { .dashboard-layout { grid-template-columns: 1fr; } }
+
+    .chart-container { height: 320px; position: relative; margin-top: 12px; }
+
+    .section-title { font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; padding: 10px 12px; color: var(--text-muted); font-size: 11px; text-transform: uppercase; border-bottom: 1px solid var(--card-border); }
+    td { padding: 12px; border-bottom: 1px solid rgba(35, 42, 59, 0.5); }
+    tr:last-child td { border-bottom: none; }
+
+    .tag {
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+    .tag-crypto { background: rgba(139, 92, 246, 0.2); color: var(--tag-crypto); border: 1px solid rgba(139, 92, 246, 0.3); }
+    .tag-equity { background: rgba(6, 182, 212, 0.2); color: var(--tag-equity); border: 1px solid rgba(6, 182, 212, 0.3); }
+    .tag-forex { background: rgba(249, 115, 22, 0.2); color: var(--tag-forex); border: 1px solid rgba(249, 115, 22, 0.3); }
+
+    .input-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)) auto;
+      gap: 12px;
+      align-items: flex-end;
+      margin-bottom: 14px;
+    }
+    .input-group label { display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; }
+    .input-group input, .input-group select {
+      width: 100%;
+      background: #0b0e14;
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      outline: none;
+    }
+    .input-group input:focus, .input-group select:focus { border-color: var(--accent); }
+
+    .feed-list { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .feed-item {
+      background: rgba(11, 14, 20, 0.6);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.15s;
+    }
+    .feed-item:hover {
+      background: rgba(17, 24, 39, 0.8);
+    }
+
+    .banner-breaker {
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Modal Styles */
+    .modal-backdrop {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(5, 7, 12, 0.8);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      animation: fadeIn 0.2s ease-out;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-content {
+      background: #151922;
+      border: 1px solid #2d374d;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 540px;
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.8);
+      padding: 26px;
+      position: relative;
+      animation: scaleUp 0.2s ease-out;
+    }
+
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes scaleUp { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--card-border);
+      margin-bottom: 20px;
+    }
+    .modal-title { font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .modal-close {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 24px;
+      cursor: pointer;
+      line-height: 1;
+      padding: 4px;
+      border-radius: 6px;
+      transition: color 0.15s;
+    }
+    .modal-close:hover { color: var(--text-main); background: rgba(255, 255, 255, 0.05); }
+
+    .quick-symbols {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+    .symbol-chip {
+      font-size: 11px;
+      background: #0b0e14;
+      border: 1px solid var(--card-border);
+      color: var(--text-muted);
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .symbol-chip:hover {
+      border-color: var(--accent);
+      color: var(--text-main);
+    }
+
+    .side-picker {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .side-btn {
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--card-border);
+      background: #0b0e14;
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+    .side-btn.buy-active {
+      background: var(--green-glow);
+      color: var(--green);
+      border-color: var(--green);
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.3);
+    }
+    .side-btn.sell-active {
+      background: var(--red-glow);
+      color: var(--red);
+      border-color: var(--red);
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.3);
+    }
+
+    .modal-form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .trade-summary-box {
+      background: #0b0e14;
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .trade-summary-box strong { color: var(--text-main); }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation Header -->
+  <header>
+    <div class="brand">
+      <div class="brand-logo">⚡</div>
+      <div>
+        <div class="brand-title">ApexTrade Multi-Asset Engine</div>
+        <div style="font-size: 11px; color: var(--text-muted);">Crypto (CCXT) • US Equities (Alpaca) • Forex (OANDA)</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <!-- Direct Manual Trade Pop-Up Button -->
+      <button class="btn btn-primary" onclick="openTradeModal()">
+        <span>+</span> Place Manual Trade
+      </button>
+
+      <!-- Automation / Copilot Toggle -->
+      <div class="mode-toggle">
+        <button id="btnAutoMode" class="mode-btn active" onclick="setExecutionMode(true)">🤖 Autonomous</button>
+        <button id="btnCopilotMode" class="mode-btn" onclick="setExecutionMode(false)">🧑‍✈️ Copilot (Approval)</button>
+      </div>
+
+      <div id="statusBadge" class="status-badge">
+        <span class="status-dot"></span>
+        <span id="statusText">ENGINE ACTIVE</span>
+      </div>
+      <button id="btnEmergencyStop" class="btn btn-danger" onclick="toggleCircuitBreaker()">Emergency Stop</button>
+    </div>
+  </header>
+
+  <!-- Circuit Breaker Alert Banner -->
+  <div id="circuitBreakerBanner" class="banner-breaker">
+    <div>⚠️ <strong>RISK CIRCUIT BREAKER TRIPPED:</strong> <span id="cbReasonText"></span></div>
+    <button class="btn btn-success" style="padding: 4px 12px; font-size: 12px;" onclick="resetCircuitBreaker()">Reset Breaker</button>
+  </div>
+
+  <!-- Key Metrics Summary Cards -->
+  <div class="grid-metrics">
+    <div class="card">
+      <div class="metric-title">Total Portfolio Equity</div>
+      <div id="metricEquity" class="metric-value">$100,000.00</div>
+      <div id="metricReturn" class="metric-sub pnl-pos">+0.00% Overall</div>
+    </div>
+    <div class="card">
+      <div class="metric-title">Available Cash / Free Balance</div>
+      <div id="metricCash" class="metric-value">$100,000.00</div>
+      <div id="metricUsed" class="metric-sub">$0.00 in active margin</div>
+    </div>
+    <div class="card">
+      <div class="metric-title">Open Positions</div>
+      <div id="metricOpenPos" class="metric-value">0</div>
+      <div class="metric-sub">Max allowed: 5 positions</div>
+    </div>
+    <div class="card">
+      <div class="metric-title">Execution Mode</div>
+      <div id="metricMode" class="metric-value" style="font-size: 20px; color: var(--accent);">Autonomous</div>
+      <div id="metricPendingSignals" class="metric-sub">0 signals awaiting review</div>
+    </div>
+  </div>
+
+  <!-- Market / Asset Class Filter Bar -->
+  <div class="filter-wrapper">
+    <div class="filter-pills">
+      <button class="filter-pill active" id="pillAll" onclick="setAssetFilter('ALL')">
+        All Assets <span id="countAll" class="filter-count">0</span>
+      </button>
+      <button class="filter-pill" id="pillCrypto" onclick="setAssetFilter('CRYPTO')">
+        <span class="dot-crypto"></span> Crypto <span id="countCrypto" class="filter-count">0</span>
+      </button>
+      <button class="filter-pill" id="pillEquity" onclick="setAssetFilter('EQUITY')">
+        <span class="dot-equity"></span> US Equities <span id="countEquity" class="filter-count">0</span>
+      </button>
+      <button class="filter-pill" id="pillForex" onclick="setAssetFilter('FOREX')">
+        <span class="dot-forex"></span> Forex <span id="countForex" class="filter-count">0</span>
+      </button>
+    </div>
+
+    <div style="font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 8px;">
+      <span>Active Filter: <strong id="currentFilterLabel" style="color: var(--accent);">All Assets</strong></span>
+    </div>
+  </div>
+
+  <!-- Chart & Real-Time Strategy Stream -->
+  <div class="dashboard-layout">
+    <!-- Chart Column -->
+    <div class="card">
+      <div class="section-title">
+        <span>Portfolio Performance Curve</span>
+        <span style="font-size: 12px; color: var(--text-muted);">Simulated & Real-time</span>
+      </div>
+      <div class="chart-container">
+        <canvas id="equityChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Live Signals / Copilot Staging -->
+    <div class="card">
+      <div class="section-title">
+        <span id="signalsTitle">Strategy Signals & Approvals</span>
+        <span id="signalsSubtitle" style="font-size: 11px; color: var(--text-muted);">Real-time stream</span>
+      </div>
+      <div id="signalFeed" class="feed-list">
+        <div style="color: var(--text-muted); font-size: 12px; text-align: center; margin-top: 40px;">
+          Listening for multi-asset strategy signals...
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Multi-Timeframe Confluence Matrix (D1 -> H4 -> H1 -> M15 -> M5 -> M1) -->
+  <div class="card" style="margin-bottom: 24px;">
+    <div class="section-title">
+      <span>📊 Multi-Timeframe Strategy Matrix (MACD + TDI + SuperTrend)</span>
+      <span style="font-size: 11px; color: var(--text-muted);">D1 → H4/H1 Trend • M15 H-Line Anchor • M5 Pre-Twist • M1 TDI Entry</span>
+    </div>
+    <div style="overflow-x: auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>Symbol</th>
+            <th>Price</th>
+            <th>D1 Trend</th>
+            <th>H4 / H1</th>
+            <th>M15 Anchor & H-Line</th>
+            <th>M5 Confirm</th>
+            <th>M1 Trigger (TDI)</th>
+            <th>Score</th>
+            <th>Setup</th>
+          </tr>
+        </thead>
+        <tbody id="mtfMatrixBody">
+          <tr>
+            <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 20px;">
+              Awaiting multi-timeframe indicator ticks...
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Active Positions Table -->
+  <div class="card" style="margin-bottom: 24px;">
+    <div class="section-title">
+      <span>Open Positions</span>
+      <span id="posCountHeader" style="font-size: 12px; color: var(--text-muted);">0 active</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Asset</th>
+          <th>Symbol</th>
+          <th>Side</th>
+          <th>Size</th>
+          <th>Entry Price</th>
+          <th>Current Price</th>
+          <th>Unrealized PnL</th>
+          <th>Stop Loss</th>
+          <th>Take Profit</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="positionsTableBody">
+        <tr>
+          <td colspan="10" style="text-align: center; color: var(--text-muted); padding: 24px;">
+            No active positions open.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- On-Demand Backtester Card -->
+  <div class="card" style="margin-bottom: 24px;">
+    <div class="section-title">
+      <span>Fast Backtesting & Strategy Lab</span>
+      <span style="font-size: 11px; color: var(--text-muted);">Test algorithms across historical candle data</span>
+    </div>
+
+    <div class="input-row">
+      <div class="input-group">
+        <label>Asset Class</label>
+        <select id="btAssetClass" onchange="updateDefaultSymbols()">
+          <option value="CRYPTO">Crypto</option>
+          <option value="EQUITY">US Equities</option>
+          <option value="FOREX">Forex</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label>Symbol</label>
+        <input id="btSymbol" type="text" value="BTC/USDT" />
+      </div>
+      <div class="input-group">
+        <label>Strategy</label>
+        <select id="btStrategy">
+          <option value="mtf-scalping">Client MTF Scalping (MACD + TDI + SuperTrend)</option>
+          <option value="momentum-rsi">Momentum RSI + EMA Trend</option>
+          <option value="trend-ema">EMA Cross (Golden/Death Cross)</option>
+          <option value="mean-reversion">Bollinger Mean Reversion</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label>Timeframe</label>
+        <select id="btTimeframe">
+          <option value="1m">1 Minute</option>
+          <option value="5m">5 Minutes</option>
+          <option value="15m">15 Minutes</option>
+          <option value="1h" selected>1 Hour</option>
+          <option value="1d">1 Day</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label>Historical Bars</label>
+        <input id="btBars" type="number" value="300" min="50" max="1000" />
+      </div>
+      <div>
+        <button id="btnRunBacktest" class="btn btn-primary" onclick="runBacktest()">▶ Run Backtest</button>
+      </div>
+    </div>
+
+    <div id="btResultsContainer" style="display: none; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--card-border);">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 12px;">
+        <div>
+          <div style="font-size: 11px; color: var(--text-muted);">Net Profit</div>
+          <div id="btNetProfit" style="font-size: 18px; font-weight: 700;">$0.00</div>
+        </div>
+        <div>
+          <div style="font-size: 11px; color: var(--text-muted);">Return %</div>
+          <div id="btReturnPct" style="font-size: 18px; font-weight: 700;">0.00%</div>
+        </div>
+        <div>
+          <div style="font-size: 11px; color: var(--text-muted);">Win Rate</div>
+          <div id="btWinRate" style="font-size: 18px; font-weight: 700;">0.00%</div>
+        </div>
+        <div>
+          <div style="font-size: 11px; color: var(--text-muted);">Profit Factor</div>
+          <div id="btProfitFactor" style="font-size: 18px; font-weight: 700;">0.00</div>
+        </div>
+        <div>
+          <div style="font-size: 11px; color: var(--text-muted);">Max Drawdown</div>
+          <div id="btMaxDd" style="font-size: 18px; font-weight: 700; color: var(--red);">0.00%</div>
+        </div>
+        <div>
+          <div style="font-size: 11px; color: var(--text-muted);">Sharpe Ratio</div>
+          <div id="btSharpe" style="font-size: 18px; font-weight: 700;">0.00</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Executed Trades Table -->
+  <div class="card">
+    <div class="section-title">
+      <span>Recent Executed Trades</span>
+      <span id="tradesCountHeader" style="font-size: 12px; color: var(--text-muted);">0 trades</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Asset</th>
+          <th>Symbol</th>
+          <th>Side</th>
+          <th>Execution Price</th>
+          <th>Amount</th>
+          <th>Cost</th>
+          <th>Fee</th>
+          <th>PnL</th>
+          <th>Reason</th>
+        </tr>
+      </thead>
+      <tbody id="tradesTableBody">
+        <tr>
+          <td colspan="10" style="text-align: center; color: var(--text-muted); padding: 24px;">
+            No closed trades recorded yet.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- MODAL: User-Directed Direct Manual Trade Ticket               -->
+  <!-- ============================================================== -->
+  <div id="tradeModal" class="modal-backdrop" onclick="handleBackdropClick(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title">
+          <span>⚡</span> Direct Manual Trade Execution
+        </div>
+        <button class="modal-close" onclick="closeTradeModal()">&times;</button>
+      </div>
+
+      <!-- Side Picker: BUY vs SELL -->
+      <div class="side-picker">
+        <button id="btnSideBuy" class="side-btn buy-active" onclick="selectTradeSide('BUY')">
+          ▲ BUY (Long)
+        </button>
+        <button id="btnSideSell" class="side-btn" onclick="selectTradeSide('SELL')">
+          ▼ SELL (Short)
+        </button>
+      </div>
+
+      <!-- Asset Class & Symbol Selection -->
+      <div class="modal-form-grid">
+        <div class="input-group">
+          <label>Target Platform / Asset Class</label>
+          <select id="modalAssetClass" onchange="onModalAssetChange()">
+            <option value="CRYPTO">Crypto (CCXT / Binance)</option>
+            <option value="EQUITY">US Equities (Alpaca)</option>
+            <option value="FOREX">Forex (OANDA / MT5)</option>
+          </select>
+        </div>
+
+        <div class="input-group">
+          <label>Instrument Symbol</label>
+          <input id="modalSymbol" type="text" value="BTC/USDT" oninput="updateTradeSummary()" />
+        </div>
+      </div>
+
+      <!-- Quick Symbol Chips -->
+      <div style="margin-bottom: 14px;">
+        <span style="font-size: 11px; color: var(--text-muted);">Quick Pick:</span>
+        <div id="quickSymbolChips" class="quick-symbols">
+          <!-- Populated dynamically based on asset class -->
+        </div>
+      </div>
+
+      <!-- Order Parameters -->
+      <div class="modal-form-grid">
+        <div class="input-group">
+          <label>Order Type</label>
+          <select id="modalOrderType" onchange="onModalOrderTypeChange()">
+            <option value="MARKET">MARKET (Execute Now)</option>
+            <option value="LIMIT">LIMIT (Price Boundary)</option>
+          </select>
+        </div>
+
+        <div class="input-group">
+          <label>Order Amount / Quantity</label>
+          <input id="modalAmount" type="number" step="0.0001" value="0.05" oninput="updateTradeSummary()" />
+        </div>
+      </div>
+
+      <div class="modal-form-grid">
+        <div class="input-group">
+          <label id="lblLimitPrice">Execution / Limit Price ($)</label>
+          <input id="modalPrice" type="number" step="0.01" placeholder="Market Quote" oninput="updateTradeSummary()" />
+        </div>
+
+        <div class="input-group">
+          <label>Stop Loss Price ($)</label>
+          <input id="modalStopLoss" type="number" step="0.01" placeholder="Optional" />
+        </div>
+      </div>
+
+      <div class="input-group" style="margin-bottom: 16px;">
+        <label>Take Profit Target ($)</label>
+        <input id="modalTakeProfit" type="number" step="0.01" placeholder="Optional" />
+      </div>
+
+      <!-- Trade Summary / Cost Preview Box -->
+      <div class="trade-summary-box">
+        <div>Estimated Order Value: <strong id="sumEstValue">$0.00</strong></div>
+        <div>Available Cash: <strong id="sumAvailCash">$100,000.00</strong></div>
+      </div>
+
+      <div id="modalTradeMessage" style="display: none; padding: 10px; border-radius: 8px; font-size: 12px; margin-bottom: 14px;"></div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button class="btn" style="background: transparent; color: var(--text-muted); border: 1px solid var(--card-border);" onclick="closeTradeModal()">
+          Cancel
+        </button>
+        <button id="btnSubmitModalTrade" class="btn btn-primary" onclick="submitModalTrade()">
+          ⚡ Execute Order
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let equityChart = null;
+    let isAutonomousMode = true;
+    let currentAssetFilter = 'ALL';
+    let currentTradeSide = 'BUY';
+
+    // In-memory data store for reactive filtering
+    let cachedPositions = [];
+    let cachedTrades = [];
+    let cachedSignals = [];
+    let cachedBalances = [];
+    let cachedMtfSnapshots = new Map();
+
+    // Quick symbol suggestions per asset class
+    const quickSymbolsMap = {
+      CRYPTO: ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'BNB/USDT', 'AVAX/USDT'],
+      EQUITY: ['AAPL', 'TSLA', 'SPY', 'NVDA', 'QQQ', 'MSFT', 'AMZN'],
+      FOREX: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD', 'USD/CAD']
+    };
+
+    function initChart() {
+      const ctx = document.getElementById('equityChart').getContext('2d');
+      equityChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: ['0m', '5m', '10m', '15m', '20m', '25m', '30m'],
+          datasets: [{
+            label: 'Portfolio Equity ($)',
+            data: [100000, 100000, 100000, 100000, 100000, 100000, 100000],
+            borderColor: '#3b82f6',
+            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+            fill: true,
+            tension: 0.3,
+            borderWidth: 2,
+            pointRadius: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { color: 'rgba(35, 42, 59, 0.3)' }, ticks: { color: '#8b9bb4' } },
+            y: { grid: { color: 'rgba(35, 42, 59, 0.3)' }, ticks: { color: '#8b9bb4' } }
+          }
+        }
+      });
+    }
+
+    // ==============================================================
+    // Asset Class Filter Logic
+    // ==============================================================
+    function setAssetFilter(filter) {
+      currentAssetFilter = filter;
+      
+      const pills = ['All', 'Crypto', 'Equity', 'Forex'];
+      pills.forEach(p => {
+        const el = document.getElementById(`pill${p}`);
+        if (el) el.classList.remove('active');
+      });
+
+      const activeEl = document.getElementById(
+        filter === 'ALL' ? 'pillAll' :
+        filter === 'CRYPTO' ? 'pillCrypto' :
+        filter === 'EQUITY' ? 'pillEquity' : 'pillForex'
+      );
+      if (activeEl) activeEl.classList.add('active');
+
+      const labels = {
+        ALL: 'All Assets (Crypto, Equities, Forex)',
+        CRYPTO: 'Crypto Only',
+        EQUITY: 'US Equities Only',
+        FOREX: 'Forex Only'
+      };
+      document.getElementById('currentFilterLabel').innerText = labels[filter] || filter;
+
+      // Re-render views with current filter applied
+      renderPositions(cachedPositions);
+      renderTrades(cachedTrades);
+      renderSignalsFeed();
+      renderMtfMatrix();
+    }
+
+    function updateFilterCounts() {
+      const allPos = cachedPositions.length;
+      const cryptoPos = cachedPositions.filter(p => p.assetClass === 'CRYPTO').length;
+      const equityPos = cachedPositions.filter(p => p.assetClass === 'EQUITY').length;
+      const forexPos = cachedPositions.filter(p => p.assetClass === 'FOREX').length;
+
+      document.getElementById('countAll').innerText = allPos;
+      document.getElementById('countCrypto').innerText = cryptoPos;
+      document.getElementById('countEquity').innerText = equityPos;
+      document.getElementById('countForex').innerText = forexPos;
+    }
+
+    // ==============================================================
+    // Manual Trade Pop-Up Modal
+    // ==============================================================
+    function openTradeModal(prefillSymbol = null, prefillAsset = null, prefillSide = 'BUY') {
+      const modal = document.getElementById('tradeModal');
+      const msg = document.getElementById('modalTradeMessage');
+      msg.style.display = 'none';
+
+      if (prefillAsset) {
+        document.getElementById('modalAssetClass').value = prefillAsset;
+      }
+      onModalAssetChange();
+
+      if (prefillSymbol) {
+        document.getElementById('modalSymbol').value = prefillSymbol;
+      }
+
+      selectTradeSide(prefillSide);
+      updateTradeSummary();
+
+      modal.classList.add('open');
+      document.getElementById('modalSymbol').focus();
+    }
+
+    function closeTradeModal() {
+      const modal = document.getElementById('tradeModal');
+      modal.classList.remove('open');
+    }
+
+    function handleBackdropClick(event) {
+      if (event.target.id === 'tradeModal') {
+        closeTradeModal();
+      }
+    }
+
+    // Keyboard shortcut: ESC closes modal
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeTradeModal();
+    });
+
+    function selectTradeSide(side) {
+      currentTradeSide = side;
+      const btnBuy = document.getElementById('btnSideBuy');
+      const btnSell = document.getElementById('btnSideSell');
+      const submitBtn = document.getElementById('btnSubmitModalTrade');
+
+      if (side === 'BUY') {
+        btnBuy.className = 'side-btn buy-active';
+        btnSell.className = 'side-btn';
+        submitBtn.style.background = 'var(--green)';
+        submitBtn.innerText = '⚡ Execute BUY (Long)';
+      } else {
+        btnBuy.className = 'side-btn';
+        btnSell.className = 'side-btn sell-active';
+        submitBtn.style.background = 'var(--red)';
+        submitBtn.innerText = '⚡ Execute SELL (Short)';
+      }
+    }
+
+    function onModalAssetChange() {
+      const ac = document.getElementById('modalAssetClass').value;
+      const symInput = document.getElementById('modalSymbol');
+      const amtInput = document.getElementById('modalAmount');
+      const chipsContainer = document.getElementById('quickSymbolChips');
+
+      if (ac === 'CRYPTO') { symInput.value = 'BTC/USDT'; amtInput.value = '0.05'; }
+      else if (ac === 'EQUITY') { symInput.value = 'AAPL'; amtInput.value = '10'; }
+      else if (ac === 'FOREX') { symInput.value = 'EUR/USD'; amtInput.value = '10000'; }
+
+      // Populate quick pick chips
+      const chips = quickSymbolsMap[ac] || [];
+      chipsContainer.innerHTML = chips.map(s => `
+        <span class="symbol-chip" onclick="setModalSymbol('${s}')">${s}</span>
+      `).join('');
+
+      updateTradeSummary();
+    }
+
+    function setModalSymbol(sym) {
+      document.getElementById('modalSymbol').value = sym;
+      updateTradeSummary();
+    }
+
+    function onModalOrderTypeChange() {
+      const type = document.getElementById('modalOrderType').value;
+      const priceInput = document.getElementById('modalPrice');
+      const lbl = document.getElementById('lblLimitPrice');
+
+      if (type === 'LIMIT') {
+        lbl.innerText = 'Limit Price (Required) ($)';
+        priceInput.placeholder = 'e.g. 64500.00';
+      } else {
+        lbl.innerText = 'Execution Price (Market Quote) ($)';
+        priceInput.placeholder = 'Market Quote';
+      }
+      updateTradeSummary();
+    }
+
+    function updateTradeSummary() {
+      const amt = parseFloat(document.getElementById('modalAmount').value) || 0;
+      const priceInput = document.getElementById('modalPrice').value;
+      const sym = document.getElementById('modalSymbol').value;
+
+      // Estimate price if available from existing position or default
+      let estPrice = parseFloat(priceInput) || 0;
+      if (!estPrice) {
+        const existing = cachedPositions.find(p => p.symbol === sym);
+        if (existing) estPrice = existing.currentPrice;
+        else if (sym.includes('BTC')) estPrice = 65000;
+        else if (sym.includes('ETH')) estPrice = 3400;
+        else if (sym.includes('AAPL')) estPrice = 185;
+        else if (sym.includes('EUR')) estPrice = 1.085;
+      }
+
+      const estCost = amt * estPrice;
+      document.getElementById('sumEstValue').innerText = estCost > 0 ? '$' + estCost.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'Market Quote';
+
+      const baseBal = cachedBalances.find(b => b.currency === 'USD') || { free: 100000 };
+      document.getElementById('sumAvailCash').innerText = '$' + baseBal.free.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    async function submitModalTrade() {
+      const btn = document.getElementById('btnSubmitModalTrade');
+      const msg = document.getElementById('modalTradeMessage');
+      btn.disabled = true;
+      btn.innerText = 'Submitting...';
+      msg.style.display = 'none';
+
+      try {
+        const body = {
+          assetClass: document.getElementById('modalAssetClass').value,
+          symbol: document.getElementById('modalSymbol').value.trim(),
+          side: currentTradeSide,
+          type: document.getElementById('modalOrderType').value,
+          amount: parseFloat(document.getElementById('modalAmount').value),
+          price: document.getElementById('modalPrice').value ? parseFloat(document.getElementById('modalPrice').value) : undefined,
+          stopLoss: document.getElementById('modalStopLoss').value ? parseFloat(document.getElementById('modalStopLoss').value) : undefined,
+          takeProfit: document.getElementById('modalTakeProfit').value ? parseFloat(document.getElementById('modalTakeProfit').value) : undefined
+        };
+
+        const res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+
+        msg.style.display = 'block';
+        msg.style.background = 'rgba(16, 185, 129, 0.15)';
+        msg.style.border = '1px solid rgba(16, 185, 129, 0.3)';
+        msg.style.color = 'var(--green)';
+        msg.innerHTML = `<strong>✓ Order Executed:</strong> ${body.side} ${body.amount} ${body.symbol} @ $${data.position.entryPrice.toFixed(2)}`;
+
+        loadPortfolio();
+        loadTrades();
+        setTimeout(closeTradeModal, 1500);
+      } catch (err) {
+        msg.style.display = 'block';
+        msg.style.background = 'rgba(239, 68, 68, 0.15)';
+        msg.style.border = '1px solid rgba(239, 68, 68, 0.3)';
+        msg.style.color = 'var(--red)';
+        msg.innerHTML = `<strong>✖ Execution Error:</strong> ${err.message}`;
+      } finally {
+        btn.disabled = false;
+        selectTradeSide(currentTradeSide);
+      }
+    }
+
+    // ==============================================================
+    // Data Loading & Filtered Rendering
+    // ==============================================================
+    function updateDefaultSymbols() {
+      const ac = document.getElementById('btAssetClass').value;
+      const symInput = document.getElementById('btSymbol');
+      if (ac === 'CRYPTO') symInput.value = 'BTC/USDT';
+      else if (ac === 'EQUITY') symInput.value = 'AAPL';
+      else if (ac === 'FOREX') symInput.value = 'EUR/USD';
+    }
+
+    async function setExecutionMode(auto) {
+      try {
+        const res = await fetch('/api/settings/mode', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ autoExecute: auto })
+        });
+        const data = await res.json();
+        isAutonomousMode = data.autoExecuteSignals;
+        updateModeUi();
+      } catch (err) {
+        console.error('Mode switch failed:', err);
+      }
+    }
+
+    function updateModeUi() {
+      const btnAuto = document.getElementById('btnAutoMode');
+      const btnCopilot = document.getElementById('btnCopilotMode');
+      const metricMode = document.getElementById('metricMode');
+      const signalsTitle = document.getElementById('signalsTitle');
+
+      if (isAutonomousMode) {
+        btnAuto.className = 'mode-btn active';
+        btnCopilot.className = 'mode-btn';
+        metricMode.innerText = 'Autonomous';
+        metricMode.style.color = 'var(--green)';
+        signalsTitle.innerText = 'Live Strategy Feed';
+      } else {
+        btnAuto.className = 'mode-btn';
+        btnCopilot.className = 'mode-btn active';
+        metricMode.innerText = 'Copilot (Approval)';
+        metricMode.style.color = 'var(--warning)';
+        signalsTitle.innerText = 'Pending Approvals (Copilot)';
+      }
+    }
+
+    async function loadPortfolio() {
+      try {
+        const res = await fetch('/api/portfolio');
+        const data = await res.json();
+        
+        document.getElementById('metricEquity').innerText = '$' + data.currentEquity.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const retEl = document.getElementById('metricReturn');
+        retEl.innerText = (data.returnPercent >= 0 ? '+' : '') + data.returnPercent.toFixed(2) + '% Overall';
+        retEl.className = 'metric-sub ' + (data.returnPercent >= 0 ? 'pnl-pos' : 'pnl-neg');
+
+        cachedBalances = data.balances;
+        const baseBal = data.balances.find(b => b.currency === 'USD') || { free: data.currentEquity, used: 0 };
+        document.getElementById('metricCash').innerText = '$' + baseBal.free.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        document.getElementById('metricUsed').innerText = '$' + baseBal.used.toFixed(2) + ' in active margin';
+
+        document.getElementById('metricOpenPos').innerText = data.openPositionsCount;
+        document.getElementById('posCountHeader').innerText = data.openPositionsCount + ' active';
+
+        cachedPositions = data.positions || [];
+        updateFilterCounts();
+        renderPositions(cachedPositions);
+      } catch (err) {
+        console.error('Error fetching portfolio:', err);
+      }
+    }
+
+    function renderPositions(positions) {
+      const tbody = document.getElementById('positionsTableBody');
+
+      // Filter by active asset class
+      const filtered = currentAssetFilter === 'ALL'
+        ? positions
+        : positions.filter(p => p.assetClass === currentAssetFilter);
+
+      if (!filtered || filtered.length === 0) {
+        const label = currentAssetFilter === 'ALL' ? '' : ` for ${currentAssetFilter}`;
+        tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; color: var(--text-muted); padding: 24px;">No active positions open${label}.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(pos => {
+        const pnlClass = pos.unrealizedPnl >= 0 ? 'pnl-pos' : 'pnl-neg';
+        const tagClass = pos.assetClass === 'CRYPTO' ? 'tag-crypto' : pos.assetClass === 'EQUITY' ? 'tag-equity' : 'tag-forex';
+        return `
+          <tr>
+            <td><span class="tag ${tagClass}">${pos.assetClass}</span></td>
+            <td><strong>${pos.symbol}</strong></td>
+            <td style="color: ${pos.side === 'LONG' ? 'var(--green)' : 'var(--red)'}; font-weight: 700;">${pos.side}</td>
+            <td>${pos.amount.toFixed(4)}</td>
+            <td>$${pos.entryPrice.toFixed(2)}</td>
+            <td>$${pos.currentPrice.toFixed(2)}</td>
+            <td class="${pnlClass}"><strong>$${pos.unrealizedPnl.toFixed(2)} (${pos.unrealizedPnlPercent.toFixed(2)}%)</strong></td>
+            <td>${pos.stopLoss ? '$' + pos.stopLoss.toFixed(2) : '-'}</td>
+            <td>${pos.takeProfit ? '$' + pos.takeProfit.toFixed(2) : '-'}</td>
+            <td>
+              <button class="btn btn-danger" style="padding: 4px 8px; font-size: 11px;" onclick="closePosition('${pos.symbol}')">Close</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function closePosition(symbol) {
+      if (!confirm(`Are you sure you want to close position for ${symbol}?`)) return;
+      await fetch('/api/positions/close', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ symbol })
+      });
+      loadPortfolio();
+      loadTrades();
+    }
+
+    async function loadTrades() {
+      try {
+        const res = await fetch('/api/trades');
+        cachedTrades = await res.json();
+        renderTrades(cachedTrades);
+      } catch (err) {
+        console.error('Error fetching trades:', err);
+      }
+    }
+
+    function renderTrades(trades) {
+      document.getElementById('metricTradesCount').innerText = trades.length;
+      document.getElementById('tradesCountHeader').innerText = trades.length + ' trades';
+
+      const winning = trades.filter(t => (t.pnl || 0) > 0).length;
+      const winRate = trades.length > 0 ? ((winning / trades.length) * 100).toFixed(1) + '%' : 'N/A';
+      document.getElementById('metricWinRate').innerText = 'Win Rate: ' + winRate;
+
+      const tbody = document.getElementById('tradesTableBody');
+
+      // Filter by active asset class
+      const filtered = currentAssetFilter === 'ALL'
+        ? trades
+        : trades.filter(t => t.assetClass === currentAssetFilter);
+
+      if (!filtered || filtered.length === 0) {
+        const label = currentAssetFilter === 'ALL' ? '' : ` for ${currentAssetFilter}`;
+        tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; color: var(--text-muted); padding: 24px;">No closed trades recorded${label}.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.slice(-15).reverse().map(t => {
+        const pnlClass = (t.pnl || 0) >= 0 ? 'pnl-pos' : 'pnl-neg';
+        const tagClass = t.assetClass === 'CRYPTO' ? 'tag-crypto' : t.assetClass === 'EQUITY' ? 'tag-equity' : 'tag-forex';
+        return `
+          <tr>
+            <td style="color: var(--text-muted);">${new Date(t.timestamp).toLocaleTimeString()}</td>
+            <td><span class="tag ${tagClass}">${t.assetClass}</span></td>
+            <td><strong>${t.symbol}</strong></td>
+            <td style="color: ${t.side === 'BUY' ? 'var(--green)' : 'var(--red)'}; font-weight: 700;">${t.side}</td>
+            <td>$${t.price.toFixed(2)}</td>
+            <td>${t.amount.toFixed(4)}</td>
+            <td>$${t.cost.toFixed(2)}</td>
+            <td>$${t.fee.toFixed(2)}</td>
+            <td class="${pnlClass}">${t.pnl !== undefined ? '$' + t.pnl.toFixed(2) : '-'}</td>
+            <td style="color: var(--text-muted); font-size: 11px;">${t.reason || '-'}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function addSignalFeed(text, signalId = null, action = null, assetClass = null) {
+      cachedSignals.unshift({ text, signalId, action, assetClass, timestamp: Date.now() });
+      if (cachedSignals.length > 30) cachedSignals.pop();
+      renderSignalsFeed();
+    }
+
+    function renderSignalsFeed() {
+      const feed = document.getElementById('signalFeed');
+      const filtered = currentAssetFilter === 'ALL'
+        ? cachedSignals
+        : cachedSignals.filter(s => !s.assetClass || s.assetClass === currentAssetFilter);
+
+      if (filtered.length === 0) {
+        feed.innerHTML = `<div style="color: var(--text-muted); font-size: 12px; text-align: center; margin-top: 40px;">No signals for active filter (${currentAssetFilter}).</div>`;
+        return;
+      }
+
+      feed.innerHTML = filtered.slice(0, 15).map(s => {
+        const actionBtn = s.signalId ? `
+          <div style="display: flex; gap: 4px;">
+            <button class="btn btn-success" style="padding: 4px 8px; font-size: 11px;" onclick="approveSignal('${s.signalId}')">Approve</button>
+            <button class="btn btn-danger" style="padding: 4px 8px; font-size: 11px;" onclick="dismissSignal('${s.signalId}')">✕</button>
+          </div>
+        ` : '';
+
+        return `
+          <div class="feed-item" id="feed_${s.signalId || ''}">
+            <div>
+              <span style="font-size: 10px; color: var(--text-muted);">${new Date(s.timestamp).toLocaleTimeString()}</span>
+              <div style="font-weight: 600; margin-top: 2px;">${s.text}</div>
+            </div>
+            ${actionBtn}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function approveSignal(signalId) {
+      try {
+        const res = await fetch('/api/signals/approve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ signalId })
+        });
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+
+        cachedSignals = cachedSignals.filter(s => s.signalId !== signalId);
+        renderSignalsFeed();
+        loadPortfolio();
+      } catch (err) {
+        alert('Approval failed: ' + err.message);
+      }
+    }
+
+    async function dismissSignal(signalId) {
+      await fetch('/api/signals/dismiss', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ signalId })
+      });
+      cachedSignals = cachedSignals.filter(s => s.signalId !== signalId);
+      renderSignalsFeed();
+    }
+
+    async function runBacktest() {
+      const btn = document.getElementById('btnRunBacktest');
+      btn.innerText = 'Testing...';
+      btn.disabled = true;
+
+      try {
+        const body = {
+          assetClass: document.getElementById('btAssetClass').value,
+          symbol: document.getElementById('btSymbol').value,
+          strategyId: document.getElementById('btStrategy').value,
+          timeframe: document.getElementById('btTimeframe').value,
+          bars: parseInt(document.getElementById('btBars').value, 10),
+          initialBalance: 10000
+        };
+
+        const res = await fetch('/api/backtest', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+
+        document.getElementById('btResultsContainer').style.display = 'block';
+        document.getElementById('btNetProfit').innerText = (data.netProfit >= 0 ? '+' : '') + '$' + data.netProfit.toFixed(2);
+        document.getElementById('btNetProfit').className = data.netProfit >= 0 ? 'pnl-pos' : 'pnl-neg';
+        document.getElementById('btReturnPct').innerText = (data.returnPercent >= 0 ? '+' : '') + data.returnPercent.toFixed(2) + '%';
+        document.getElementById('btReturnPct').className = data.returnPercent >= 0 ? 'pnl-pos' : 'pnl-neg';
+        document.getElementById('btWinRate').innerText = data.winRate.toFixed(1) + '%';
+        document.getElementById('btProfitFactor').innerText = data.profitFactor.toFixed(2);
+        document.getElementById('btMaxDd').innerText = '-' + data.maxDrawdownPercent.toFixed(2) + '%';
+        document.getElementById('btSharpe').innerText = data.sharpeRatio.toFixed(2);
+
+        if (data.equityCurve && data.equityCurve.length > 0) {
+          equityChart.data.labels = data.equityCurve.map((_, idx) => `#${idx + 1}`);
+          equityChart.data.datasets[0].data = data.equityCurve.map(p => p.equity);
+          equityChart.update();
+        }
+
+        addSignalFeed(`Backtest completed for ${data.symbol}: Return ${data.returnPercent.toFixed(2)}%, Win Rate ${data.winRate.toFixed(1)}%`, null, null, data.assetClass);
+      } catch (err) {
+        alert('Backtest failed: ' + err.message);
+      } finally {
+        btn.innerText = '▶ Run Backtest';
+        btn.disabled = false;
+      }
+    }
+
+    async function toggleCircuitBreaker() {
+      await fetch('/api/circuit-breaker/trip', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: 'Manual operator emergency stop from Dashboard' })
+      });
+      checkStatus();
+    }
+
+    async function resetCircuitBreaker() {
+      await fetch('/api/circuit-breaker/reset', { method: 'POST' });
+      checkStatus();
+    }
+
+    async function checkStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+        const banner = document.getElementById('circuitBreakerBanner');
+        const statusBadge = document.getElementById('statusBadge');
+        const statusText = document.getElementById('statusText');
+
+        isAutonomousMode = data.autoExecuteSignals;
+        updateModeUi();
+        document.getElementById('metricPendingSignals').innerText = `${data.pendingSignalsCount} signals awaiting review`;
+
+        if (data.circuitBreaker.tripped) {
+          banner.style.display = 'flex';
+          document.getElementById('cbReasonText').innerText = data.circuitBreaker.reason;
+          statusBadge.style.background = 'rgba(239, 68, 68, 0.15)';
+          statusBadge.style.color = 'var(--red)';
+          statusBadge.style.borderColor = 'rgba(239, 68, 68, 0.3)';
+          statusText.innerText = 'CIRCUIT BREAKER TRIPPED';
+        } else {
+          banner.style.display = 'none';
+          statusBadge.style.background = 'rgba(16, 185, 129, 0.15)';
+          statusBadge.style.color = 'var(--green)';
+          statusBadge.style.borderColor = 'rgba(16, 185, 129, 0.3)';
+          statusText.innerText = 'ENGINE ACTIVE';
+        }
+      } catch (err) {
+        console.error('Status check error:', err);
+      }
+    }
+
+    // ==============================================================
+    // Multi-Timeframe Confluence Matrix
+    // ==============================================================
+    function inferAssetFromSymbol(sym) {
+      if (sym.includes('USDT') || sym.includes('BTC') || sym.includes('ETH')) return 'CRYPTO';
+      if (sym.includes('/')) return 'FOREX';
+      return 'EQUITY';
+    }
+
+    async function loadMtfMatrix() {
+      try {
+        const res = await fetch('/api/mtf-status');
+        const list = await res.json();
+        if (Array.isArray(list)) {
+          list.forEach(s => cachedMtfSnapshots.set(s.symbol, s));
+          renderMtfMatrix();
+        }
+      } catch (err) {
+        console.error('Error fetching MTF status:', err);
+      }
+    }
+
+    function fmtBadge(text, type) {
+      const color = type === 'BUY' ? 'var(--green)' : type === 'SELL' ? 'var(--red)' : 'var(--text-muted)';
+      const bg = type === 'BUY' ? 'rgba(16,185,129,0.15)' : type === 'SELL' ? 'rgba(239,68,68,0.15)' : 'rgba(255,255,255,0.06)';
+      return `<span style="padding:2px 7px; border-radius:5px; font-size:11px; font-weight:700; color:${color}; background:${bg};">${text}</span>`;
+    }
+
+    function renderMtfMatrix() {
+      const tbody = document.getElementById('mtfMatrixBody');
+      if (!tbody) return;
+
+      const allSnaps = Array.from(cachedMtfSnapshots.values());
+      const filtered = currentAssetFilter === 'ALL'
+        ? allSnaps
+        : allSnaps.filter(s => inferAssetFromSymbol(s.symbol) === currentAssetFilter);
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:var(--text-muted); padding:20px;">Awaiting multi-timeframe indicator ticks...</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(s => {
+        const d1 = s.stages?.['1d'];
+        const h4 = s.stages?.['4h'];
+        const h1 = s.stages?.['1h'];
+        const m15 = s.stages?.['15m'];
+        const m5 = s.stages?.['5m'];
+        const m1 = s.stages?.['1m'];
+        const decimals = s.currentPrice < 10 ? 4 : 2;
+        const hLineStr = s.m15HorizontalLine ? `$${s.m15HorizontalLine.toFixed(decimals)}` : '-';
+        const bestDir = s.buyScore >= s.sellScore ? 'BUY' : 'SELL';
+        const bestScore = Math.max(s.buyScore, s.sellScore);
+
+        return `
+          <tr>
+            <td><strong>${s.symbol}</strong></td>
+            <td>$${s.currentPrice.toFixed(decimals)}</td>
+            <td>${fmtBadge(s.d1Trend, s.d1Trend)}</td>
+            <td>${fmtBadge(s.h4h1Aligned, s.h4h1Aligned)} <span style="font-size:10px; color:var(--text-muted);">${h4?.macdBias || ''}/${h1?.macdBias || ''}</span></td>
+            <td>
+              <div>${fmtBadge(m15?.supertrendDir || '-', m15?.supertrendDir === 'UP' ? 'BUY' : m15?.supertrendDir === 'DOWN' ? 'SELL' : 'NEUTRAL')} <span style="font-size:11px;">H-Line: <strong>${hLineStr}</strong></span></div>
+              <div style="font-size:10px; color:var(--text-muted); margin-top:2px;">TDI: ${m15?.tdiSignal || '-'}</div>
+            </td>
+            <td>
+              <div>${fmtBadge(m5?.macdPreTwist ? 'PRE-' + m5.macdPreTwist : (m5?.macdTwist || m5?.macdBias || '-'), m5?.passedBuy ? 'BUY' : m5?.passedSell ? 'SELL' : 'NEUTRAL')}</div>
+              <div style="font-size:10px; color:var(--text-muted); margin-top:2px;">ST: ${m5?.supertrendDir || '-'} | TDI: ${m5?.tdiPriceLine ?? '-'}</div>
+            </td>
+            <td>
+              <div>${fmtBadge(m1?.tdiSignal || '-', m1?.passedBuy ? 'BUY' : m1?.passedSell ? 'SELL' : 'NEUTRAL')}</div>
+              <div style="font-size:10px; color:var(--text-muted); margin-top:2px;">RSI/P: ${m1?.tdiPriceLine ?? '-'} vs Y: ${m1?.tdiYellowLine ?? '-'}</div>
+            </td>
+            <td>${fmtBadge(`${bestDir} ${bestScore}/6`, bestDir)}</td>
+            <td>${s.activeSetup !== 'NONE' ? fmtBadge(s.activeSetup, s.activeSetup.includes('BUY') ? 'BUY' : 'SELL') : '<span style="color:var(--text-muted); font-size:11px;">Scanning</span>'}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Connect WebSocket (with graceful fallback to REST polling in serverless environments)
+    let wsFailures = 0;
+    function connectWs() {
+      if (wsFailures >= 2) return;
+      try {
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const ws = new WebSocket(`${protocol}//${window.location.host}`);
+
+        ws.onopen = () => { wsFailures = 0; };
+        ws.onmessage = (event) => {
+          const msg = JSON.parse(event.data);
+          if (msg.type === 'SIGNAL') {
+            addSignalFeed(`[${msg.data.assetClass}] ${msg.data.symbol} ${msg.data.action}: ${msg.data.reason}`, null, msg.data.action, msg.data.assetClass);
+          } else if (msg.type === 'SIGNAL_PENDING') {
+            addSignalFeed(`[COPILOT] ${msg.data.symbol} ${msg.data.action} (${msg.data.reason})`, msg.data.id, msg.data.action, msg.data.assetClass);
+          } else if (msg.type === 'MTF_SNAPSHOT') {
+            cachedMtfSnapshots.set(msg.data.symbol, msg.data);
+            renderMtfMatrix();
+          } else if (msg.type === 'POSITION_OPENED' || msg.type === 'POSITION_CLOSED' || msg.type === 'ORDER_FILLED') {
+            loadPortfolio();
+            loadTrades();
+          } else if (msg.type === 'CIRCUIT_BREAKER_CHANGE') {
+            checkStatus();
+          } else if (msg.type === 'MODE_CHANGED') {
+            isAutonomousMode = msg.data.autoExecuteSignals;
+            updateModeUi();
+          }
+        };
+
+        ws.onerror = () => { wsFailures++; };
+        ws.onclose = () => {
+          wsFailures++;
+          if (wsFailures < 2) setTimeout(connectWs, 3000);
+        };
+      } catch (err) {
+        wsFailures++;
+      }
+    }
+
+    // Initialize
+    window.addEventListener('DOMContentLoaded', () => {
+      initChart();
+      onModalAssetChange();
+      loadPortfolio();
+      loadTrades();
+      loadMtfMatrix();
+      checkStatus();
+      connectWs();
+      setInterval(loadPortfolio, 5000);
+      setInterval(loadMtfMatrix, 5000);
+      setInterval(checkStatus, 5000);
+    });
+  </script>
+</body>
+</html>
