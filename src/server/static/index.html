@@ -25,6 +25,30 @@
       --tag-equity: #06b6d4;
       --tag-forex: #f97316;
       --tag-commodity: #eab308;
+      --input-bg: #0b0e14;
+      --topnav-bg: #10141d;
+    }
+
+    [data-theme="light"] {
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --card-border: #e2e8f0;
+      --card-border-hover: #cbd5e1;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --green: #059669;
+      --green-glow: rgba(5, 150, 105, 0.15);
+      --red: #dc2626;
+      --red-glow: rgba(220, 38, 38, 0.15);
+      --warning: #d97706;
+      --tag-crypto: #7c3aed;
+      --tag-equity: #0891b2;
+      --tag-forex: #ea580c;
+      --tag-commodity: #ca8a04;
+      --input-bg: #f1f5f9;
+      --topnav-bg: #ffffff;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
@@ -113,6 +137,66 @@
     }
     .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .theme-toggle-btn {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+    .theme-toggle-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .search-bar-wrapper {
+      position: relative;
+      margin-bottom: 16px;
+    }
+    .search-input {
+      width: 100%;
+      background: var(--input-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+      padding: 10px 14px 10px 38px;
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .search-input:focus {
+      border-color: var(--accent);
+    }
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: 14px;
+      pointer-events: none;
+    }
+
+    .health-bar-container {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 24px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 768px) { .health-bar-container { grid-template-columns: 1fr; } }
+    .health-label { font-size: 12px; font-weight: 600; color: var(--text-muted); display: flex; justify-content: space-between; margin-bottom: 6px; }
+    .health-progress-bg { background: var(--bg); border: 1px solid var(--card-border); height: 10px; border-radius: 999px; overflow: hidden; }
+    .health-progress-fill { height: 100%; border-radius: 999px; transition: width 0.3s ease; }
 
     .header-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 
@@ -572,6 +656,16 @@
     </div>
 
     <div class="header-actions">
+      <!-- Theme Toggle Button (Light / Dark) -->
+      <button class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Light / Dark Mode">
+        <span id="themeIcon">🌙</span> <span id="themeLabel">Dark</span>
+      </button>
+
+      <!-- Audio & Alert Notifications Toggle -->
+      <button class="theme-toggle-btn" id="audioToggleBtn" onclick="toggleAudioAlerts()" title="Toggle Audio Signals & Alerts">
+        <span id="audioIcon">🔔</span>
+      </button>
+
       <button class="btn" style="background: rgba(139,92,246,0.15); color: #a78bfa; border: 1px solid rgba(139,92,246,0.3);" onclick="openAssetModal()">
         ➕ Manage Assets
       </button>
@@ -629,9 +723,32 @@
       </div>
     </div>
 
+    <!-- Account Health & Risk Utilization Gauges -->
+    <div class="health-bar-container">
+      <div>
+        <div class="health-label">
+          <span>🛡️ Daily Loss Limit Utilization</span>
+          <span id="healthDailyLossText">$0.00 / $500.00 (0%)</span>
+        </div>
+        <div class="health-progress-bg">
+          <div id="healthDailyLossBar" class="health-progress-fill" style="width: 0%; background: var(--green);"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="health-label">
+          <span>📉 Peak Equity Drawdown Utilization</span>
+          <span id="healthDrawdownText">0.00% / 10.00% Max</span>
+        </div>
+        <div class="health-progress-bg">
+          <div id="healthDrawdownBar" class="health-progress-fill" style="width: 0%; background: var(--accent);"></div>
+        </div>
+      </div>
+    </div>
+
     <!-- MAIN TAB 1: DASHBOARD & TERMINAL -->
     <div id="paneDashboard" class="tab-pane active">
-      <!-- Market / Asset Class Filter Bar -->
+      <!-- Market / Asset Class Filter Bar & Quick Search -->
       <div class="filter-wrapper">
         <div class="filter-pills">
           <button class="filter-pill active" id="pillAll" onclick="setAssetFilter('ALL')">
@@ -651,8 +768,16 @@
           </button>
         </div>
 
-        <div style="font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 8px;">
-          <span>Active Filter: <strong id="currentFilterLabel" style="color: var(--accent);">All Assets</strong></span>
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <!-- Quick Search Filter Box -->
+          <div class="search-bar-wrapper" style="margin-bottom: 0; min-width: 220px;">
+            <span class="search-icon">🔍</span>
+            <input id="globalTickerSearch" class="search-input" type="text" placeholder="Search Ticker (e.g. BTC, XAU)..." oninput="onGlobalSearchChange()" />
+          </div>
+
+          <div style="font-size: 12px; color: var(--text-muted);">
+            Active Filter: <strong id="currentFilterLabel" style="color: var(--accent);">All Assets</strong>
+          </div>
         </div>
       </div>
 
@@ -1202,6 +1327,49 @@
     let isAutonomousMode = true;
     let currentAssetFilter = 'ALL';
     let currentTradeSide = 'BUY';
+    let searchQuery = '';
+    let isAudioEnabled = true;
+
+    // Load persistent Theme preference (light / dark)
+    const savedTheme = localStorage.getItem('apex_theme') || 'dark';
+    if (savedTheme === 'light') {
+      document.documentElement.setAttribute('data-theme', 'light');
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme');
+      const next = current === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('apex_theme', next);
+
+      const icon = document.getElementById('themeIcon');
+      const label = document.getElementById('themeLabel');
+      if (icon) icon.innerText = next === 'light' ? '☀️' : '🌙';
+      if (label) label.innerText = next === 'light' ? 'Light' : 'Dark';
+    }
+
+    function toggleAudioAlerts() {
+      isAudioEnabled = !isAudioEnabled;
+      const icon = document.getElementById('audioIcon');
+      if (icon) icon.innerText = isAudioEnabled ? '🔔' : '🔕';
+    }
+
+    function playAlertSound(type = 'signal') {
+      if (!isAudioEnabled) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = 'sine';
+        osc.frequency.value = type === 'signal' ? 587.33 : 880.00; // D5 or A5 tone
+        gain.gain.setValueAtTime(0.1, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.00001, ctx.currentTime + 0.3);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.3);
+      } catch (_) {}
+    }
 
     // In-memory data store for reactive filtering
     let cachedPositions = [];
@@ -1253,6 +1421,14 @@
     // ==============================================================
     // Asset Class Filter Logic
     // ==============================================================
+    function onGlobalSearchChange() {
+      const input = document.getElementById('globalTickerSearch');
+      searchQuery = input ? input.value.trim().toUpperCase() : '';
+      renderPositions(cachedPositions);
+      renderTrades(cachedTrades);
+      renderMtfMatrix();
+    }
+
     function setAssetFilter(filter) {
       currentAssetFilter = filter;
       
@@ -1937,6 +2113,39 @@ NB. counter trend +/- 1000 points`
       }
     }
 
+    async function updateRiskHealthGauges() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+        
+        // Update Risk Utilization Progress Bars
+        const dailyLossLimit = 500;
+        const maxDdPct = 10.0;
+        
+        const currentDailyLoss = Math.max(0, -data.portfolio?.netPnl || 0);
+        const lossPct = Math.min(100, (currentDailyLoss / dailyLossLimit) * 100);
+        const dailyLossText = document.getElementById('healthDailyLossText');
+        const dailyLossBar = document.getElementById('healthDailyLossBar');
+        if (dailyLossText) dailyLossText.innerText = `$${currentDailyLoss.toFixed(2)} / $${dailyLossLimit.toFixed(2)} (${lossPct.toFixed(1)}%)`;
+        if (dailyLossBar) {
+          dailyLossBar.style.width = `${lossPct}%`;
+          dailyLossBar.style.background = lossPct > 80 ? 'var(--red)' : lossPct > 50 ? 'var(--warning)' : 'var(--green)';
+        }
+
+        const currentDdPct = Math.max(0, data.portfolio?.drawdownPercent || 0);
+        const ddUtilPct = Math.min(100, (currentDdPct / maxDdPct) * 100);
+        const ddText = document.getElementById('healthDrawdownText');
+        const ddBar = document.getElementById('healthDrawdownBar');
+        if (ddText) ddText.innerText = `${currentDdPct.toFixed(2)}% / ${maxDdPct.toFixed(2)}% Max`;
+        if (ddBar) {
+          ddBar.style.width = `${ddUtilPct}%`;
+          ddBar.style.background = ddUtilPct > 80 ? 'var(--red)' : ddUtilPct > 50 ? 'var(--warning)' : 'var(--accent)';
+        }
+      } catch (err) {
+        console.error('Risk gauges error:', err);
+      }
+    }
+
     async function loadPortfolio() {
       try {
         const res = await fetch('/api/portfolio');
@@ -1966,10 +2175,12 @@ NB. counter trend +/- 1000 points`
     function renderPositions(positions) {
       const tbody = document.getElementById('positionsTableBody');
 
-      // Filter by active asset class
-      const filtered = currentAssetFilter === 'ALL'
-        ? positions
-        : positions.filter(p => p.assetClass === currentAssetFilter);
+      // Filter by active asset class & search query
+      const filtered = positions.filter(p => {
+        const assetMatch = currentAssetFilter === 'ALL' || p.assetClass === currentAssetFilter;
+        const searchMatch = !searchQuery || p.symbol.toUpperCase().includes(searchQuery);
+        return assetMatch && searchMatch;
+      });
 
       if (!filtered || filtered.length === 0) {
         const label = currentAssetFilter === 'ALL' ? '' : ` for ${currentAssetFilter}`;
@@ -2064,13 +2275,14 @@ NB. counter trend +/- 1000 points`
       const tbody = document.getElementById('tradesTableBody');
       const execFilter = document.getElementById('tradeFilterExecution')?.value || 'ALL';
 
-      // Filter by active asset class & execution filter
+      // Filter by active asset class, execution filter & search query
       const filtered = trades.filter(t => {
         const assetMatch = currentAssetFilter === 'ALL' || t.assetClass === currentAssetFilter;
         let execMatch = true;
         if (execFilter === 'AUTOMATED') execMatch = !t.reason || !t.reason.toLowerCase().includes('manual');
         else if (execFilter === 'MANUAL') execMatch = t.reason && t.reason.toLowerCase().includes('manual');
-        return assetMatch && execMatch;
+        const searchMatch = !searchQuery || t.symbol.toUpperCase().includes(searchQuery);
+        return assetMatch && execMatch && searchMatch;
       });
 
       if (!filtered || filtered.length === 0) {
@@ -2303,9 +2515,11 @@ NB. counter trend +/- 1000 points`
       if (!tbody) return;
 
       const allSnaps = Array.from(cachedMtfSnapshots.values());
-      const filtered = currentAssetFilter === 'ALL'
-        ? allSnaps
-        : allSnaps.filter(s => inferAssetFromSymbol(s.symbol) === currentAssetFilter);
+      const filtered = allSnaps.filter(s => {
+        const assetMatch = currentAssetFilter === 'ALL' || inferAssetFromSymbol(s.symbol) === currentAssetFilter;
+        const searchMatch = !searchQuery || s.symbol.toUpperCase().includes(searchQuery);
+        return assetMatch && searchMatch;
+      });
 
       if (filtered.length === 0) {
         tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:var(--text-muted); padding:20px;">Awaiting multi-timeframe indicator ticks...</td></tr>`;
@@ -2378,17 +2592,22 @@ NB. counter trend +/- 1000 points`
           const msg = JSON.parse(event.data);
           if (msg.type === 'PONG') return;
           if (msg.type === 'SIGNAL') {
+            playAlertSound('signal');
             addSignalFeed(`[${msg.data.assetClass}] ${msg.data.symbol} ${msg.data.action}: ${msg.data.reason}`, null, msg.data.action, msg.data.assetClass);
           } else if (msg.type === 'SIGNAL_PENDING') {
+            playAlertSound('signal');
             addSignalFeed(`[COPILOT] ${msg.data.symbol} ${msg.data.action} (${msg.data.reason})`, msg.data.id, msg.data.action, msg.data.assetClass);
           } else if (msg.type === 'MTF_SNAPSHOT') {
             cachedMtfSnapshots.set(msg.data.symbol, msg.data);
             renderMtfMatrix();
           } else if (msg.type === 'POSITION_OPENED' || msg.type === 'POSITION_CLOSED' || msg.type === 'ORDER_FILLED') {
+            playAlertSound('fill');
             loadPortfolio();
             loadTrades();
+            updateRiskHealthGauges();
           } else if (msg.type === 'CIRCUIT_BREAKER_CHANGE') {
             checkStatus();
+            updateRiskHealthGauges();
           } else if (msg.type === 'MODE_CHANGED') {
             isAutonomousMode = msg.data.autoExecuteSignals;
             updateModeUi();
@@ -2746,12 +2965,14 @@ NB. counter trend +/- 1000 points`
       initCandleCharts();
       onModalAssetChange();
       loadPortfolio();
+      updateRiskHealthGauges();
       loadTrades();
       loadMtfMatrix();
       loadInstrumentChart();
       checkStatus();
       connectWs();
       setInterval(loadPortfolio, 5000);
+      setInterval(updateRiskHealthGauges, 5000);
       setInterval(loadMtfMatrix, 5000);
       setInterval(loadInstrumentChart, 5000);
       setInterval(checkStatus, 5000);
