@@ -662,15 +662,14 @@
           <div class="candle-controls">
             <span style="font-size: 15px; font-weight: 700; margin-right: 6px;">📈 Instrument Chart</span>
             <select id="chartAssetClass" class="candle-select" onchange="onChartAssetChange()">
+              <option value="">Please Select Asset Class...</option>
               <option value="COMMODITY">Commodities (Gold/Silver/Oil)</option>
               <option value="FOREX">Forex</option>
               <option value="CRYPTO">Crypto</option>
               <option value="EQUITY">US Equities</option>
             </select>
             <select id="chartPresetSymbol" class="candle-select" onchange="onChartPresetChange()">
-              <option value="BTC/USDT">BTC/USDT</option>
-              <option value="ETH/USDT">ETH/USDT</option>
-              <option value="SOL/USDT">SOL/USDT</option>
+              <option value="">Please Select Symbol...</option>
             </select>
             <input id="chartSymbolInput" class="candle-input" type="text" value="BTC/USDT" style="width: 110px;" placeholder="Custom ticker" onkeydown="if(event.key==='Enter') loadInstrumentChart()" />
             <button class="btn btn-primary" style="padding: 6px 12px; font-size: 12px;" onclick="loadInstrumentChart()">Load</button>
@@ -1257,7 +1256,7 @@
     function setAssetFilter(filter) {
       currentAssetFilter = filter;
       
-      const pills = ['All', 'Crypto', 'Equity', 'Forex'];
+      const pills = ['All', 'Crypto', 'Equity', 'Forex', 'Commodity'];
       pills.forEach(p => {
         const el = document.getElementById(`pill${p}`);
         if (el) el.classList.remove('active');
@@ -1266,17 +1265,32 @@
       const activeEl = document.getElementById(
         filter === 'ALL' ? 'pillAll' :
         filter === 'CRYPTO' ? 'pillCrypto' :
-        filter === 'EQUITY' ? 'pillEquity' : 'pillForex'
+        filter === 'EQUITY' ? 'pillEquity' :
+        filter === 'COMMODITY' ? 'pillCommodity' : 'pillForex'
       );
       if (activeEl) activeEl.classList.add('active');
 
       const labels = {
-        ALL: 'All Assets (Crypto, Equities, Forex)',
+        ALL: 'All Assets (Crypto, Equities, Forex, Commodities)',
         CRYPTO: 'Crypto Only',
         EQUITY: 'US Equities Only',
-        FOREX: 'Forex Only'
+        FOREX: 'Forex Only',
+        COMMODITY: 'Commodities Only'
       };
       document.getElementById('currentFilterLabel').innerText = labels[filter] || filter;
+
+      // Sync Instrument Chart dropdowns with selected filter pill
+      const chartAcSelect = document.getElementById('chartAssetClass');
+      if (chartAcSelect) {
+        if (filter === 'ALL') {
+          chartAcSelect.value = '';
+          const presetSel = document.getElementById('chartPresetSymbol');
+          if (presetSel) presetSel.innerHTML = '<option value="">Please Select Symbol...</option>';
+        } else {
+          chartAcSelect.value = filter;
+          onChartAssetChange();
+        }
+      }
 
       // Re-render views with current filter applied
       renderPositions(cachedPositions);
@@ -1290,8 +1304,15 @@
       const cryptoPos = cachedPositions.filter(p => p.assetClass === 'CRYPTO').length;
       const equityPos = cachedPositions.filter(p => p.assetClass === 'EQUITY').length;
       const forexPos = cachedPositions.filter(p => p.assetClass === 'FOREX').length;
+      const commodityPos = cachedPositions.filter(p => p.assetClass === 'COMMODITY').length;
 
       document.getElementById('countAll').innerText = allPos;
+      document.getElementById('countCrypto').innerText = cryptoPos;
+      document.getElementById('countEquity').innerText = equityPos;
+      document.getElementById('countForex').innerText = forexPos;
+      const comCountEl = document.getElementById('countCommodity');
+      if (comCountEl) comCountEl.innerText = commodityPos;
+    }
       document.getElementById('countCrypto').innerText = cryptoPos;
       document.getElementById('countEquity').innerText = equityPos;
       document.getElementById('countForex').innerText = forexPos;
@@ -2495,10 +2516,17 @@ NB. counter trend +/- 1000 points`
     function onChartAssetChange() {
       const ac = document.getElementById('chartAssetClass').value;
       const presetSel = document.getElementById('chartPresetSymbol');
-      const presets = chartPresetMap[ac] || ['BTC/USDT'];
-      presetSel.innerHTML = presets.map(s => `<option value="${s}">${s}</option>`).join('');
-      document.getElementById('chartSymbolInput').value = presets[0];
-      loadInstrumentChart();
+      if (!ac) {
+        presetSel.innerHTML = '<option value="">Please Select Symbol...</option>';
+        return;
+      }
+      const presets = chartPresetMap[ac] || [];
+      presetSel.innerHTML = '<option value="">Please Select Symbol...</option>' + presets.map(s => `<option value="${s}">${s}</option>`).join('');
+      if (presets.length > 0) {
+        presetSel.value = presets[0];
+        document.getElementById('chartSymbolInput').value = presets[0];
+        loadInstrumentChart();
+      }
     }
 
     function onChartPresetChange() {
