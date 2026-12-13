@@ -290,7 +290,7 @@ export function createServer(context: ServerContext) {
       const candles = await adapter.fetchCandles(symbol, timeframe, bars);
 
       let mtfSeed = undefined;
-      if (strategyId === 'mtf-scalping' && candles.length > 0) {
+      if (strategyId.startsWith('mtf-') && candles.length > 0) {
         mtfSeed = await TimeframeAggregator.seedFromAdapter(
           (tf, limit) => adapter.fetchCandles(symbol, tf, limit),
           candles[0].timestamp

@@ -754,7 +754,9 @@
       <div class="input-group">
         <label>Strategy</label>
         <select id="btStrategy">
-          <option value="mtf-scalping">Client MTF Scalping (MACD + TDI + SuperTrend)</option>
+          <option value="mtf-scalping">MTF Scalping (Auto: Gold vs Forex/Stocks)</option>
+          <option value="mtf-gold">Gold MTF Scalping (H-Line + ±1000pt)</option>
+          <option value="mtf-forex-stocks">Forex & Stocks MTF (MACD + ST + TDI)</option>
           <option value="momentum-rsi">Momentum RSI + EMA Trend</option>
           <option value="trend-ema">EMA Cross (Golden/Death Cross)</option>
           <option value="mean-reversion">Bollinger Mean Reversion</option>
@@ -1142,6 +1144,7 @@
       if (!estPrice) {
         const existing = cachedPositions.find(p => p.symbol === sym);
         if (existing) estPrice = existing.currentPrice;
+        else if (sym.includes('XAU') || sym.includes('GOLD')) estPrice = 2650;
         else if (sym.includes('BTC')) estPrice = 65000;
         else if (sym.includes('ETH')) estPrice = 3400;
         else if (sym.includes('AAPL')) estPrice = 185;
@@ -1587,12 +1590,17 @@
         const hLineStr = s.m15HorizontalLine ? `$${s.m15HorizontalLine.toFixed(decimals)}` : '-';
         const bestDir = s.buyScore >= s.sellScore ? 'BUY' : 'SELL';
         const bestScore = Math.max(s.buyScore, s.sellScore);
+        const profileLabel = s.profile === 'GOLD' ? 'GOLD' : 'FX/STOCK';
+        const d1HistTag = s.profile === 'FOREX_STOCKS' && d1 ? ` <span style="font-size:10px; color:var(--text-muted);">${d1.macdValue < 0 ? 'Hist<0' : 'Hist>0'}</span>` : '';
 
         return `
           <tr>
-            <td><strong class="symbol-link" title="View Candlestick Chart" onclick="viewSymbolChart('${s.symbol}', '${inferAssetFromSymbol(s.symbol)}')">${s.symbol} 📈</strong></td>
+            <td>
+              <strong class="symbol-link" title="View Candlestick Chart" onclick="viewSymbolChart('${s.symbol}', '${inferAssetFromSymbol(s.symbol)}')">${s.symbol} 📈</strong>
+              <div style="font-size:10px; color:var(--accent); margin-top:2px;">${profileLabel}</div>
+            </td>
             <td>$${s.currentPrice.toFixed(decimals)}</td>
-            <td>${fmtBadge(s.d1Trend, s.d1Trend)}</td>
+            <td>${fmtBadge(s.d1Trend, s.d1Trend)}${d1HistTag}</td>
             <td>${fmtBadge(s.h4h1Aligned, s.h4h1Aligned)} <span style="font-size:10px; color:var(--text-muted);">${h4?.macdBias || ''}/${h1?.macdBias || ''}</span></td>
             <td>
               <div>${fmtBadge(m15?.supertrendDir || '-', m15?.supertrendDir === 'UP' ? 'BUY' : m15?.supertrendDir === 'DOWN' ? 'SELL' : 'NEUTRAL')} <span style="font-size:11px;">H-Line: <strong>${hLineStr}</strong></span></div>
@@ -1668,7 +1676,7 @@
     const chartPresetMap = {
       CRYPTO: ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'BNB/USDT'],
       EQUITY: ['AAPL', 'TSLA', 'SPY', 'NVDA', 'QQQ'],
-      FOREX: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD']
+      FOREX: ['XAU/USD', 'EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD']
     };
 
     function initCandleCharts() {

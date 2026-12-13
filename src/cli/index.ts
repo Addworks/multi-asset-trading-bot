@@ -65,7 +65,7 @@ program
       const candles = await paperAdapter.fetchCandles(symbol, timeframe, bars);
 
       let mtfSeed = undefined;
-      if (options.strategy.toLowerCase() === 'mtf-scalping' && candles.length > 0) {
+      if (options.strategy.toLowerCase().startsWith('mtf-') && candles.length > 0) {
         mtfSeed = await TimeframeAggregator.seedFromAdapter(
           (tf, limit) => paperAdapter.fetchCandles(symbol, tf, limit),
           candles[0].timestamp
@@ -145,10 +145,10 @@ program
     const paperAdapter = new PaperExchangeAdapter('paper_main', 'CRYPTO', 100000);
     await paperAdapter.initialize();
 
-    // Strategies running across asset classes (incorporating Client MTF MACD + TDI + SuperTrend setup)
+    // Strategies running across asset classes (Gold profile for XAU/Crypto, Forex/Stocks profile for FX/Equities)
     const cryptoMtfStrategy = new MtfTdiSuperTrendStrategy(['BTC/USDT', 'ETH/USDT'], 'CRYPTO');
     const equityMtfStrategy = new MtfTdiSuperTrendStrategy(['AAPL', 'TSLA'], 'EQUITY');
-    const forexMtfStrategy = new MtfTdiSuperTrendStrategy(['EUR/USD', 'GBP/USD'], 'FOREX');
+    const forexMtfStrategy = new MtfTdiSuperTrendStrategy(['XAU/USD', 'EUR/USD', 'GBP/USD'], 'FOREX');
 
     const getMtfSnapshots = () => [
       ...cryptoMtfStrategy.getLatestSnapshots(),
@@ -195,6 +195,7 @@ program
 
     // Simulated market loop for paper mode
     const symbols = [
+      { sym: 'XAU/USD', asset: 'FOREX' as AssetClass, basePrice: 2650, strategy: forexMtfStrategy },
       { sym: 'BTC/USDT', asset: 'CRYPTO' as AssetClass, basePrice: 65000, strategy: cryptoMtfStrategy },
       { sym: 'ETH/USDT', asset: 'CRYPTO' as AssetClass, basePrice: 3400, strategy: cryptoMtfStrategy },
       { sym: 'AAPL', asset: 'EQUITY' as AssetClass, basePrice: 185, strategy: equityMtfStrategy },

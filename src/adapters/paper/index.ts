@@ -63,6 +63,7 @@ export class PaperExchangeAdapter extends BaseExchangeAdapter {
 
   private getDefaultSeedPrice(symbol: string): number {
     const s = symbol.toUpperCase();
+    if (s.includes('XAU') || s.includes('GOLD')) return 2650;
     if (s.includes('BTC')) return 65000;
     if (s.includes('ETH')) return 3400;
     if (s.includes('SOL')) return 145;

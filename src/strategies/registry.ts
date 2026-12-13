@@ -13,6 +13,8 @@ export class StrategyRegistry {
     StrategyRegistry.register('trend-ema', (symbols, assetClass, params) => new TrendEmaStrategy(symbols, assetClass, params));
     StrategyRegistry.register('mean-reversion', (symbols, assetClass, params) => new MeanReversionStrategy(symbols, assetClass, params));
     StrategyRegistry.register('mtf-scalping', (symbols, assetClass, params) => new MtfTdiSuperTrendStrategy(symbols, assetClass, params));
+    StrategyRegistry.register('mtf-gold', (symbols, assetClass, params) => new MtfTdiSuperTrendStrategy(symbols, assetClass, { ...params, profile: 'GOLD' }));
+    StrategyRegistry.register('mtf-forex-stocks', (symbols, assetClass, params) => new MtfTdiSuperTrendStrategy(symbols, assetClass, { ...params, profile: 'FOREX_STOCKS' }));
   }
 
   public static register(

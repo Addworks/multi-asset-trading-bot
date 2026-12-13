@@ -17,7 +17,7 @@ const riskManager = new RiskManager({
 const paperAdapter = new PaperExchangeAdapter('vercel_paper', 'CRYPTO', 100000);
 const cryptoMtf = new MtfTdiSuperTrendStrategy(['BTC/USDT', 'ETH/USDT'], 'CRYPTO');
 const equityMtf = new MtfTdiSuperTrendStrategy(['AAPL', 'TSLA'], 'EQUITY');
-const forexMtf = new MtfTdiSuperTrendStrategy(['EUR/USD', 'GBP/USD'], 'FOREX');
+const forexMtf = new MtfTdiSuperTrendStrategy(['XAU/USD', 'EUR/USD', 'GBP/USD'], 'FOREX');
 const mtfHistories = new Map<string, MtfCandleMap>();
 
 let warmedUp = false;
@@ -26,6 +26,7 @@ async function ensureWarmup() {
   warmedUp = true;
 
   const watchlist: Array<{ sym: string; asset: AssetClass; price: number; strat: MtfTdiSuperTrendStrategy }> = [
+    { sym: 'XAU/USD', asset: 'FOREX', price: 2650, strat: forexMtf },
     { sym: 'BTC/USDT', asset: 'CRYPTO', price: 65000, strat: cryptoMtf },
     { sym: 'ETH/USDT', asset: 'CRYPTO', price: 3400, strat: cryptoMtf },
     { sym: 'AAPL', asset: 'EQUITY', price: 185, strat: equityMtf },
