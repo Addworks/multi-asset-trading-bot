@@ -27,32 +27,76 @@
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
-    body { background: var(--bg); color: var(--text-main); min-height: 100vh; padding: 24px; }
+    body { background: var(--bg); color: var(--text-main); min-height: 100vh; padding: 0; }
 
-    header {
+    /* Top Global Navigation Bar */
+    .topnav {
+      background: #10141d;
+      border-bottom: 1px solid var(--card-border);
+      padding: 12px 24px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding-bottom: 20px;
-      border-bottom: 1px solid var(--card-border);
-      margin-bottom: 24px;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
       flex-wrap: wrap;
-      gap: 16px;
+      gap: 12px;
     }
 
     .brand { display: flex; align-items: center; gap: 12px; }
     .brand-logo {
-      font-size: 24px;
+      font-size: 22px;
       background: linear-gradient(135deg, #3b82f6, #8b5cf6);
-      width: 44px;
-      height: 44px;
+      width: 40px;
+      height: 40px;
       border-radius: 10px;
       display: flex;
       align-items: center;
       justify-content: center;
       box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
     }
-    .brand-title { font-size: 20px; font-weight: 700; letter-spacing: -0.5px; }
+    .brand-title { font-size: 18px; font-weight: 700; letter-spacing: -0.5px; }
+
+    .nav-items {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #0b0e14;
+      border: 1px solid var(--card-border);
+      padding: 4px;
+      border-radius: 10px;
+    }
+
+    .nav-tab {
+      padding: 7px 14px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .nav-tab:hover { color: var(--text-main); }
+    .nav-tab.active {
+      background: var(--accent);
+      color: white;
+      box-shadow: 0 2px 8px rgba(59, 130, 246, 0.4);
+    }
+
+    .app-container {
+      padding: 24px;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
     
     .status-badge {
       display: inline-flex;
@@ -373,13 +417,14 @@
     .modal-backdrop {
       position: fixed;
       top: 0; left: 0; right: 0; bottom: 0;
-      background: rgba(5, 7, 12, 0.8);
+      background: rgba(5, 7, 12, 0.85);
       backdrop-filter: blur(8px);
       display: none;
       align-items: center;
       justify-content: center;
       z-index: 9999;
       animation: fadeIn 0.2s ease-out;
+      padding: 16px;
     }
     .modal-backdrop.open { display: flex; }
 
@@ -389,8 +434,10 @@
       border-radius: 16px;
       width: 100%;
       max-width: 540px;
+      max-height: 90vh;
+      overflow-y: auto;
       box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.8);
-      padding: 26px;
+      padding: 24px;
       position: relative;
       animation: scaleUp 0.2s ease-out;
     }
@@ -498,29 +545,42 @@
 </head>
 <body>
 
-  <!-- Top Navigation Header -->
-  <header>
+  <!-- Top Global Navigation Header -->
+  <div class="topnav">
     <div class="brand">
       <div class="brand-logo">⚡</div>
       <div>
         <div class="brand-title">ApexTrade Multi-Asset Engine</div>
-        <div style="font-size: 11px; color: var(--text-muted);">Crypto (CCXT) • US Equities (Alpaca) • Forex (OANDA)</div>
+        <div style="font-size: 11px; color: var(--text-muted);">Crypto • US Equities • Forex</div>
       </div>
     </div>
+
+    <!-- Navigation Tabs Menu -->
+    <div class="nav-items">
+      <button class="nav-tab active" id="tabNavDashboard" onclick="switchMainTab('dashboard')">
+        📊 Dashboard & Charts
+      </button>
+      <button class="nav-tab" id="tabNavTrades" onclick="switchMainTab('trades')">
+        📜 Past Trades History
+      </button>
+      <button class="nav-tab" id="tabNavLab" onclick="switchMainTab('lab')">
+        🧪 Strategy Lab & Backtest
+      </button>
+    </div>
+
     <div class="header-actions">
       <button class="btn btn-warning" onclick="openPlaybookModal()">
-        <span>⚡</span> Custom Strategy Configurator
+        ⚡ Custom Strategy Configurator
       </button>
 
-      <!-- Direct Manual Trade Pop-Up Button -->
       <button class="btn btn-primary" onclick="openTradeModal()">
-        <span>+</span> Place Manual Trade
+        + Place Order Ticket
       </button>
 
       <!-- Automation / Copilot Toggle -->
       <div class="mode-toggle">
         <button id="btnAutoMode" class="mode-btn active" onclick="setExecutionMode(true)">🤖 Autonomous</button>
-        <button id="btnCopilotMode" class="mode-btn" onclick="setExecutionMode(false)">🧑‍✈️ Copilot (Approval)</button>
+        <button id="btnCopilotMode" class="mode-btn" onclick="setExecutionMode(false)">🧑‍✈️ Copilot</button>
       </div>
 
       <div id="statusBadge" class="status-badge">
@@ -529,324 +589,365 @@
       </div>
       <button id="btnEmergencyStop" class="btn btn-danger" onclick="toggleCircuitBreaker()">Emergency Stop</button>
     </div>
-  </header>
-
-  <!-- Circuit Breaker Alert Banner -->
-  <div id="circuitBreakerBanner" class="banner-breaker">
-    <div>⚠️ <strong>RISK CIRCUIT BREAKER TRIPPED:</strong> <span id="cbReasonText"></span></div>
-    <button class="btn btn-success" style="padding: 4px 12px; font-size: 12px;" onclick="resetCircuitBreaker()">Reset Breaker</button>
   </div>
 
-  <!-- Key Metrics Summary Cards -->
-  <div class="grid-metrics">
-    <div class="card">
-      <div class="metric-title">Total Portfolio Equity</div>
-      <div id="metricEquity" class="metric-value">$100,000.00</div>
-      <div id="metricReturn" class="metric-sub pnl-pos">+0.00% Overall</div>
-    </div>
-    <div class="card">
-      <div class="metric-title">Available Cash / Free Balance</div>
-      <div id="metricCash" class="metric-value">$100,000.00</div>
-      <div id="metricUsed" class="metric-sub">$0.00 in active margin</div>
-    </div>
-    <div class="card">
-      <div class="metric-title">Open Positions</div>
-      <div id="metricOpenPos" class="metric-value">0</div>
-      <div class="metric-sub">Max allowed: 5 positions</div>
-    </div>
-    <div class="card">
-      <div class="metric-title">Execution Mode</div>
-      <div id="metricMode" class="metric-value" style="font-size: 20px; color: var(--accent);">Autonomous</div>
-      <div id="metricPendingSignals" class="metric-sub">0 signals awaiting review</div>
-    </div>
-  </div>
-
-  <!-- Market / Asset Class Filter Bar -->
-  <div class="filter-wrapper">
-    <div class="filter-pills">
-      <button class="filter-pill active" id="pillAll" onclick="setAssetFilter('ALL')">
-        All Assets <span id="countAll" class="filter-count">0</span>
-      </button>
-      <button class="filter-pill" id="pillCrypto" onclick="setAssetFilter('CRYPTO')">
-        <span class="dot-crypto"></span> Crypto <span id="countCrypto" class="filter-count">0</span>
-      </button>
-      <button class="filter-pill" id="pillEquity" onclick="setAssetFilter('EQUITY')">
-        <span class="dot-equity"></span> US Equities <span id="countEquity" class="filter-count">0</span>
-      </button>
-      <button class="filter-pill" id="pillForex" onclick="setAssetFilter('FOREX')">
-        <span class="dot-forex"></span> Forex <span id="countForex" class="filter-count">0</span>
-      </button>
+  <div class="app-container">
+    <!-- Circuit Breaker Alert Banner -->
+    <div id="circuitBreakerBanner" class="banner-breaker">
+      <div>⚠️ <strong>RISK CIRCUIT BREAKER TRIPPED:</strong> <span id="cbReasonText"></span></div>
+      <button class="btn btn-success" style="padding: 4px 12px; font-size: 12px;" onclick="resetCircuitBreaker()">Reset Breaker</button>
     </div>
 
-    <div style="font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 8px;">
-      <span>Active Filter: <strong id="currentFilterLabel" style="color: var(--accent);">All Assets</strong></span>
-    </div>
-  </div>
-
-  <!-- Individual Instrument Candlestick Chart Terminal -->
-  <div id="candlestickSection" class="card" style="margin-bottom: 24px;">
-    <div class="candle-toolbar">
-      <div class="candle-controls">
-        <span style="font-size: 15px; font-weight: 700; margin-right: 6px;">🕯️ Instrument Chart</span>
-        <select id="chartAssetClass" class="candle-select" onchange="onChartAssetChange()">
-          <option value="CRYPTO">Crypto</option>
-          <option value="EQUITY">US Equities</option>
-          <option value="FOREX">Forex</option>
-        </select>
-        <select id="chartPresetSymbol" class="candle-select" onchange="onChartPresetChange()">
-          <option value="BTC/USDT">BTC/USDT</option>
-          <option value="ETH/USDT">ETH/USDT</option>
-          <option value="SOL/USDT">SOL/USDT</option>
-        </select>
-        <input id="chartSymbolInput" class="candle-input" type="text" value="BTC/USDT" style="width: 110px;" placeholder="Custom ticker" onkeydown="if(event.key==='Enter') loadInstrumentChart()" />
-        <button class="btn btn-primary" style="padding: 6px 12px; font-size: 12px;" onclick="loadInstrumentChart()">Load</button>
+    <!-- Key Metrics Summary Cards -->
+    <div class="grid-metrics">
+      <div class="card">
+        <div class="metric-title">Total Portfolio Equity</div>
+        <div id="metricEquity" class="metric-value">$100,000.00</div>
+        <div id="metricReturn" class="metric-sub pnl-pos">+0.00% Overall</div>
       </div>
+      <div class="card">
+        <div class="metric-title">Available Cash / Free Balance</div>
+        <div id="metricCash" class="metric-value">$100,000.00</div>
+        <div id="metricUsed" class="metric-sub">Used Margin: $0.00</div>
+      </div>
+      <div class="card">
+        <div class="metric-title">Open Positions</div>
+        <div id="metricPositions" class="metric-value">0</div>
+        <div class="metric-sub">Max allowed: 5 positions</div>
+      </div>
+      <div class="card">
+        <div class="metric-title">Execution Mode</div>
+        <div id="metricMode" class="metric-value" style="font-size: 20px; color: var(--accent);">Autonomous</div>
+        <div id="metricPendingSignals" class="metric-sub">0 signals awaiting review</div>
+      </div>
+    </div>
 
-      <div class="candle-controls">
-        <div class="tf-pills" id="chartTfPills">
-          <button class="tf-btn" onclick="setChartTimeframe('1m')">1m</button>
-          <button class="tf-btn" onclick="setChartTimeframe('5m')">5m</button>
-          <button class="tf-btn active" onclick="setChartTimeframe('15m')">15m</button>
-          <button class="tf-btn" onclick="setChartTimeframe('1h')">1h</button>
-          <button class="tf-btn" onclick="setChartTimeframe('4h')">4h</button>
-          <button class="tf-btn" onclick="setChartTimeframe('1d')">1d</button>
+    <!-- MAIN TAB 1: DASHBOARD & TERMINAL -->
+    <div id="paneDashboard" class="tab-pane active">
+      <!-- Market / Asset Class Filter Bar -->
+      <div class="filter-wrapper">
+        <div class="filter-pills">
+          <button class="filter-pill active" id="pillAll" onclick="setAssetFilter('ALL')">
+            All Assets <span id="countAll" class="filter-count">0</span>
+          </button>
+          <button class="filter-pill" id="pillCrypto" onclick="setAssetFilter('CRYPTO')">
+            <span class="dot-crypto"></span> Crypto <span id="countCrypto" class="filter-count">0</span>
+          </button>
+          <button class="filter-pill" id="pillEquity" onclick="setAssetFilter('EQUITY')">
+            <span class="dot-equity"></span> US Equities <span id="countEquity" class="filter-count">0</span>
+          </button>
+          <button class="filter-pill" id="pillForex" onclick="setAssetFilter('FOREX')">
+            <span class="dot-forex"></span> Forex <span id="countForex" class="filter-count">0</span>
+          </button>
         </div>
 
-        <label class="overlay-check">
-          <input type="checkbox" id="chkSuperTrend" checked onchange="renderCandleOverlays()" />
-          <span>SuperTrend</span>
-        </label>
-        <label class="overlay-check">
-          <input type="checkbox" id="chkM15HLine" checked onchange="renderCandleOverlays()" />
-          <span>M15 H-Line</span>
-        </label>
+        <div style="font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 8px;">
+          <span>Active Filter: <strong id="currentFilterLabel" style="color: var(--accent);">All Assets</strong></span>
+        </div>
+      </div>
 
-        <select id="chartOscillatorMode" class="candle-select" onchange="renderOscillatorPane()">
-          <option value="TDI">TDI (Green/Red/Yellow)</option>
-          <option value="MACD">MT5 MACD (12,26,9 SMA)</option>
-        </select>
+      <!-- Individual Instrument Candlestick Chart Terminal -->
+      <div id="candlestickSection" class="card" style="margin-bottom: 24px;">
+        <div class="candle-toolbar">
+          <div class="candle-controls">
+            <span style="font-size: 15px; font-weight: 700; margin-right: 6px;">📈 Instrument Chart</span>
+            <select id="chartAssetClass" class="candle-select" onchange="onChartAssetChange()">
+              <option value="CRYPTO">Crypto</option>
+              <option value="EQUITY">US Equities</option>
+              <option value="FOREX">Forex</option>
+            </select>
+            <select id="chartPresetSymbol" class="candle-select" onchange="onChartPresetChange()">
+              <option value="BTC/USDT">BTC/USDT</option>
+              <option value="ETH/USDT">ETH/USDT</option>
+              <option value="SOL/USDT">SOL/USDT</option>
+            </select>
+            <input id="chartSymbolInput" class="candle-input" type="text" value="BTC/USDT" style="width: 110px;" placeholder="Custom ticker" onkeydown="if(event.key==='Enter') loadInstrumentChart()" />
+            <button class="btn btn-primary" style="padding: 6px 12px; font-size: 12px;" onclick="loadInstrumentChart()">Load</button>
+          </div>
 
-        <button class="btn btn-success" style="padding: 6px 12px; font-size: 12px;" onclick="tradeActiveChartSymbol()">⚡ Trade Symbol</button>
+          <div class="candle-controls">
+            <div class="tf-pills" id="chartTfPills">
+              <button class="tf-btn" onclick="setChartTimeframe('1m')">1m</button>
+              <button class="tf-btn" onclick="setChartTimeframe('5m')">5m</button>
+              <button class="tf-btn active" onclick="setChartTimeframe('15m')">15m</button>
+              <button class="tf-btn" onclick="setChartTimeframe('1h')">1h</button>
+              <button class="tf-btn" onclick="setChartTimeframe('4h')">4h</button>
+              <button class="tf-btn" onclick="setChartTimeframe('1d')">1d</button>
+            </div>
+
+            <label class="overlay-check">
+              <input type="checkbox" id="chkSuperTrend" checked onchange="renderCandleOverlays()" />
+              <span>SuperTrend</span>
+            </label>
+            <label class="overlay-check">
+              <input type="checkbox" id="chkM15HLine" checked onchange="renderCandleOverlays()" />
+              <span>M15 H-Line</span>
+            </label>
+
+            <select id="chartOscillatorMode" class="candle-select" onchange="renderOscillatorPane()">
+              <option value="TDI">TDI (Green/Red/Yellow)</option>
+              <option value="MACD">MT5 MACD (12,26,9 SMA)</option>
+            </select>
+
+            <button class="btn btn-success" style="padding: 6px 12px; font-size: 12px;" onclick="tradeActiveChartSymbol()">⚡ Trade Symbol</button>
+          </div>
+        </div>
+
+        <div id="candleReadout" class="candle-readout">
+          <span>Symbol: <strong id="roSymbol">BTC/USDT</strong></span>
+          <span>O: <strong id="roOpen">-</strong></span>
+          <span>H: <strong id="roHigh">-</strong></span>
+          <span>L: <strong id="roLow">-</strong></span>
+          <span>C: <strong id="roClose">-</strong></span>
+          <span>SuperTrend: <strong id="roSuperTrend">-</strong></span>
+          <span>TDI (G/R/Y): <strong id="roTdi">-</strong></span>
+          <span>M15 H-Line: <strong id="roHLine">-</strong></span>
+        </div>
+
+        <div id="candleChartContainer" style="height: 360px; width: 100%; position: relative;"></div>
+        <div id="oscillatorChartContainer" style="height: 165px; width: 100%; margin-top: 8px; border-top: 1px solid var(--card-border); padding-top: 6px; position: relative;"></div>
+      </div>
+
+      <!-- Chart & Real-Time Strategy Stream -->
+      <div class="dashboard-layout">
+        <!-- Chart Column -->
+        <div class="card">
+          <div class="section-title">
+            <span>Portfolio Performance Curve</span>
+            <span style="font-size: 12px; color: var(--text-muted);">Simulated & Real-time</span>
+          </div>
+          <div class="chart-container">
+            <canvas id="equityChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Live Signals / Copilot Staging -->
+        <div class="card">
+          <div class="section-title">
+            <span id="signalsTitle">Strategy Signals & Approvals</span>
+            <span id="signalsSubtitle" style="font-size: 11px; color: var(--text-muted);">Real-time stream</span>
+          </div>
+          <div id="signalFeed" class="feed-list">
+            <div style="color: var(--text-muted); font-size: 12px; text-align: center; margin-top: 40px;">
+              Listening for multi-asset strategy signals...
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Multi-Timeframe Confluence Matrix (D1 -> H4 -> H1 -> M15 -> M5 -> M1) -->
+      <div class="card" style="margin-bottom: 24px;">
+        <div class="section-title">
+          <span>📊 Multi-Timeframe Strategy Matrix (MACD + TDI + SuperTrend)</span>
+          <span style="font-size: 11px; color: var(--text-muted);">D1 ➔ H4/H1 Trend ➔ M15 H-Line Anchor ➔ M5 Pre-Twist ➔ M1 TDI Entry</span>
+        </div>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Symbol</th>
+                <th>Price</th>
+                <th>D1 Trend</th>
+                <th>H4 / H1</th>
+                <th>M15 Anchor & H-Line</th>
+                <th>M5 Confirm</th>
+                <th>M1 Trigger (TDI)</th>
+                <th>Score</th>
+                <th>Setup</th>
+              </tr>
+            </thead>
+            <tbody id="mtfMatrixBody">
+              <tr>
+                <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 20px;">
+                  Awaiting multi-timeframe indicator ticks...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Active Positions Table -->
+      <div class="card" style="margin-bottom: 24px;">
+        <div class="section-title">
+          <span>Open Positions</span>
+          <span id="posCountHeader" style="font-size: 12px; color: var(--text-muted);">0 active</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Asset</th>
+              <th>Symbol</th>
+              <th>Side</th>
+              <th>Size</th>
+              <th>Entry Price</th>
+              <th>Current Price</th>
+              <th>Unrealized PnL</th>
+              <th>Stop Loss</th>
+              <th>Take Profit</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="positionsTableBody">
+            <tr>
+              <td colspan="10" style="text-align: center; color: var(--text-muted); padding: 24px;">
+                No active positions open.
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
 
-    <div id="candleReadout" class="candle-readout">
-      <span>Symbol: <strong id="roSymbol">BTC/USDT</strong></span>
-      <span>O: <strong id="roOpen">-</strong></span>
-      <span>H: <strong id="roHigh">-</strong></span>
-      <span>L: <strong id="roLow">-</strong></span>
-      <span>C: <strong id="roClose">-</strong></span>
-      <span>SuperTrend: <strong id="roSuperTrend">-</strong></span>
-      <span>TDI (G/R/Y): <strong id="roTdi">-</strong></span>
-      <span>M15 H-Line: <strong id="roHLine">-</strong></span>
+    <!-- MAIN TAB 2: PAST TRADES VIEW -->
+    <div id="paneTrades" class="tab-pane">
+      <div class="card" style="margin-bottom: 24px;">
+        <div class="section-title" style="display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <span style="font-size: 18px; font-weight: 700;">📜 Execution & Past Trades History</span>
+            <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Comprehensive log of all automated strategy executions and user-directed manual trade tickets</div>
+          </div>
+          <div style="display: flex; gap: 10px;">
+            <select id="tradeFilterExecution" style="background: #0b0e14; border: 1px solid var(--card-border); border-radius: 6px; color: var(--text-main); font-size: 12px; padding: 6px 10px;" onchange="renderTrades(cachedTrades)">
+              <option value="ALL">All Executions</option>
+              <option value="AUTOMATED">Automated Engine Trades</option>
+              <option value="MANUAL">Manual Order Tickets</option>
+            </select>
+            <button class="btn btn-primary" style="padding: 6px 12px; font-size: 12px;" onclick="loadTrades()">🔄 Refresh Log</button>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin: 16px 0 24px 0; padding: 16px; background: rgba(255,255,255,0.02); border: 1px solid var(--card-border); border-radius: 12px;">
+          <div>
+            <div style="font-size: 11px; color: var(--text-muted);">Total Closed Trades</div>
+            <div id="tradeSummaryCount" style="font-size: 22px; font-weight: 700; color: var(--text-main);">0</div>
+          </div>
+          <div>
+            <div style="font-size: 11px; color: var(--text-muted);">Overall Realized PnL</div>
+            <div id="tradeSummaryPnl" style="font-size: 22px; font-weight: 700;">$0.00</div>
+          </div>
+          <div>
+            <div style="font-size: 11px; color: var(--text-muted);">Win Rate</div>
+            <div id="tradeSummaryWinRate" style="font-size: 22px; font-weight: 700;">0.0%</div>
+          </div>
+          <div>
+            <div style="font-size: 11px; color: var(--text-muted);">Winning / Losing</div>
+            <div id="tradeSummaryWinLoss" style="font-size: 22px; font-weight: 700; color: var(--accent);">0W / 0L</div>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Asset</th>
+              <th>Symbol</th>
+              <th>Type</th>
+              <th>Side</th>
+              <th>Fill Price</th>
+              <th>Amount</th>
+              <th>Cost</th>
+              <th>Fee</th>
+              <th>Realized PnL</th>
+              <th>Execution Context / Reason</th>
+            </tr>
+          </thead>
+          <tbody id="tradesTableBody">
+            <tr>
+              <td colspan="11" style="text-align: center; color: var(--text-muted); padding: 24px;">
+                No closed trades recorded yet.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
-    <div id="candleChartContainer" style="height: 360px; width: 100%; position: relative;"></div>
-    <div id="oscillatorChartContainer" style="height: 165px; width: 100%; margin-top: 8px; border-top: 1px solid var(--card-border); padding-top: 6px; position: relative;"></div>
-  </div>
+    <!-- MAIN TAB 3: STRATEGY LAB & BACKTESTING -->
+    <div id="paneLab" class="tab-pane">
+      <!-- On-Demand Backtester Card -->
+      <div class="card" style="margin-bottom: 24px;">
+        <div class="section-title">
+          <span>🧪 Fast Backtesting & Strategy Lab</span>
+          <span style="font-size: 11px; color: var(--text-muted);">Test algorithms across historical candle data</span>
+        </div>
 
-  <!-- Chart & Real-Time Strategy Stream -->
-  <div class="dashboard-layout">
-    <!-- Chart Column -->
-    <div class="card">
-      <div class="section-title">
-        <span>Portfolio Performance Curve</span>
-        <span style="font-size: 12px; color: var(--text-muted);">Simulated & Real-time</span>
-      </div>
-      <div class="chart-container">
-        <canvas id="equityChart"></canvas>
-      </div>
-    </div>
+        <div class="input-row">
+          <div class="input-group">
+            <label>Asset Class</label>
+            <select id="btAssetClass" onchange="updateDefaultSymbols()">
+              <option value="CRYPTO">Crypto</option>
+              <option value="EQUITY">US Equities</option>
+              <option value="FOREX">Forex</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label>Symbol</label>
+            <input id="btSymbol" type="text" value="BTC/USDT" />
+          </div>
+          <div class="input-group">
+            <label>Strategy</label>
+            <select id="btStrategy">
+              <option value="mtf-scalping">MTF Scalping (Auto: Gold vs Forex/Stocks)</option>
+              <option value="mtf-gold">Gold MTF Scalping (H-Line + ±1000pt)</option>
+              <option value="mtf-forex-stocks">Forex & Stocks MTF (MACD + ST + TDI)</option>
+              <option value="momentum-rsi">Momentum RSI + EMA Trend</option>
+              <option value="trend-ema">EMA Cross (Golden/Death Cross)</option>
+              <option value="mean-reversion">Bollinger Mean Reversion</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label>Timeframe</label>
+            <select id="btTimeframe">
+              <option value="1m">1 Minute</option>
+              <option value="5m">5 Minutes</option>
+              <option value="15m">15 Minutes</option>
+              <option value="1h" selected>1 Hour</option>
+              <option value="1d">1 Day</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label>Historical Bars</label>
+            <input id="btBars" type="number" value="300" min="50" max="1000" />
+          </div>
+          <div>
+            <button id="btnRunBacktest" class="btn btn-primary" onclick="runBacktest()">⚡ Run Backtest</button>
+          </div>
+        </div>
 
-    <!-- Live Signals / Copilot Staging -->
-    <div class="card">
-      <div class="section-title">
-        <span id="signalsTitle">Strategy Signals & Approvals</span>
-        <span id="signalsSubtitle" style="font-size: 11px; color: var(--text-muted);">Real-time stream</span>
-      </div>
-      <div id="signalFeed" class="feed-list">
-        <div style="color: var(--text-muted); font-size: 12px; text-align: center; margin-top: 40px;">
-          Listening for multi-asset strategy signals...
+        <div id="btResultsContainer" style="display: none; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--card-border);">
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 12px;">
+            <div>
+              <div style="font-size: 11px; color: var(--text-muted);">Net Profit</div>
+              <div id="btNetProfit" style="font-size: 18px; font-weight: 700;">$0.00</div>
+            </div>
+            <div>
+              <div style="font-size: 11px; color: var(--text-muted);">Return %</div>
+              <div id="btReturnPct" style="font-size: 18px; font-weight: 700;">0.00%</div>
+            </div>
+            <div>
+              <div style="font-size: 11px; color: var(--text-muted);">Win Rate</div>
+              <div id="btWinRate" style="font-size: 18px; font-weight: 700;">0.00%</div>
+            </div>
+            <div>
+              <div style="font-size: 11px; color: var(--text-muted);">Profit Factor</div>
+              <div id="btProfitFactor" style="font-size: 18px; font-weight: 700;">0.00</div>
+            </div>
+            <div>
+              <div style="font-size: 11px; color: var(--text-muted);">Max Drawdown</div>
+              <div id="btMaxDd" style="font-size: 18px; font-weight: 700; color: var(--red);">0.00%</div>
+            </div>
+            <div>
+              <div style="font-size: 11px; color: var(--text-muted);">Sharpe Ratio</div>
+              <div id="btSharpe" style="font-size: 18px; font-weight: 700;">0.00</div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Multi-Timeframe Confluence Matrix (D1 -> H4 -> H1 -> M15 -> M5 -> M1) -->
-  <div class="card" style="margin-bottom: 24px;">
-    <div class="section-title">
-      <span>📊 Multi-Timeframe Strategy Matrix (MACD + TDI + SuperTrend)</span>
-      <span style="font-size: 11px; color: var(--text-muted);">D1 → H4/H1 Trend • M15 H-Line Anchor • M5 Pre-Twist • M1 TDI Entry</span>
-    </div>
-    <div style="overflow-x: auto;">
-      <table>
-        <thead>
-          <tr>
-            <th>Symbol</th>
-            <th>Price</th>
-            <th>D1 Trend</th>
-            <th>H4 / H1</th>
-            <th>M15 Anchor & H-Line</th>
-            <th>M5 Confirm</th>
-            <th>M1 Trigger (TDI)</th>
-            <th>Score</th>
-            <th>Setup</th>
-          </tr>
-        </thead>
-        <tbody id="mtfMatrixBody">
-          <tr>
-            <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 20px;">
-              Awaiting multi-timeframe indicator ticks...
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
 
-  <!-- Active Positions Table -->
-  <div class="card" style="margin-bottom: 24px;">
-    <div class="section-title">
-      <span>Open Positions</span>
-      <span id="posCountHeader" style="font-size: 12px; color: var(--text-muted);">0 active</span>
-    </div>
-    <table>
-      <thead>
-        <tr>
-          <th>Asset</th>
-          <th>Symbol</th>
-          <th>Side</th>
-          <th>Size</th>
-          <th>Entry Price</th>
-          <th>Current Price</th>
-          <th>Unrealized PnL</th>
-          <th>Stop Loss</th>
-          <th>Take Profit</th>
-          <th>Action</th>
-        </tr>
-      </thead>
-      <tbody id="positionsTableBody">
-        <tr>
-          <td colspan="10" style="text-align: center; color: var(--text-muted); padding: 24px;">
-            No active positions open.
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-
-  <!-- On-Demand Backtester Card -->
-  <div class="card" style="margin-bottom: 24px;">
-    <div class="section-title">
-      <span>Fast Backtesting & Strategy Lab</span>
-      <span style="font-size: 11px; color: var(--text-muted);">Test algorithms across historical candle data</span>
-    </div>
-
-    <div class="input-row">
-      <div class="input-group">
-        <label>Asset Class</label>
-        <select id="btAssetClass" onchange="updateDefaultSymbols()">
-          <option value="CRYPTO">Crypto</option>
-          <option value="EQUITY">US Equities</option>
-          <option value="FOREX">Forex</option>
-        </select>
-      </div>
-      <div class="input-group">
-        <label>Symbol</label>
-        <input id="btSymbol" type="text" value="BTC/USDT" />
-      </div>
-      <div class="input-group">
-        <label>Strategy</label>
-        <select id="btStrategy">
-          <option value="mtf-scalping">MTF Scalping (Auto: Gold vs Forex/Stocks)</option>
-          <option value="mtf-gold">Gold MTF Scalping (H-Line + ±1000pt)</option>
-          <option value="mtf-forex-stocks">Forex & Stocks MTF (MACD + ST + TDI)</option>
-          <option value="momentum-rsi">Momentum RSI + EMA Trend</option>
-          <option value="trend-ema">EMA Cross (Golden/Death Cross)</option>
-          <option value="mean-reversion">Bollinger Mean Reversion</option>
-        </select>
-      </div>
-      <div class="input-group">
-        <label>Timeframe</label>
-        <select id="btTimeframe">
-          <option value="1m">1 Minute</option>
-          <option value="5m">5 Minutes</option>
-          <option value="15m">15 Minutes</option>
-          <option value="1h" selected>1 Hour</option>
-          <option value="1d">1 Day</option>
-        </select>
-      </div>
-      <div class="input-group">
-        <label>Historical Bars</label>
-        <input id="btBars" type="number" value="300" min="50" max="1000" />
-      </div>
-      <div>
-        <button id="btnRunBacktest" class="btn btn-primary" onclick="runBacktest()">▶ Run Backtest</button>
-      </div>
-    </div>
-
-    <div id="btResultsContainer" style="display: none; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--card-border);">
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 12px;">
-        <div>
-          <div style="font-size: 11px; color: var(--text-muted);">Net Profit</div>
-          <div id="btNetProfit" style="font-size: 18px; font-weight: 700;">$0.00</div>
-        </div>
-        <div>
-          <div style="font-size: 11px; color: var(--text-muted);">Return %</div>
-          <div id="btReturnPct" style="font-size: 18px; font-weight: 700;">0.00%</div>
-        </div>
-        <div>
-          <div style="font-size: 11px; color: var(--text-muted);">Win Rate</div>
-          <div id="btWinRate" style="font-size: 18px; font-weight: 700;">0.00%</div>
-        </div>
-        <div>
-          <div style="font-size: 11px; color: var(--text-muted);">Profit Factor</div>
-          <div id="btProfitFactor" style="font-size: 18px; font-weight: 700;">0.00</div>
-        </div>
-        <div>
-          <div style="font-size: 11px; color: var(--text-muted);">Max Drawdown</div>
-          <div id="btMaxDd" style="font-size: 18px; font-weight: 700; color: var(--red);">0.00%</div>
-        </div>
-        <div>
-          <div style="font-size: 11px; color: var(--text-muted);">Sharpe Ratio</div>
-          <div id="btSharpe" style="font-size: 18px; font-weight: 700;">0.00</div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Recent Executed Trades Table -->
-  <div class="card">
-    <div class="section-title">
-      <span>Recent Executed Trades</span>
-      <span id="tradesCountHeader" style="font-size: 12px; color: var(--text-muted);">0 trades</span>
-    </div>
-    <table>
-      <thead>
-        <tr>
-          <th>Time</th>
-          <th>Asset</th>
-          <th>Symbol</th>
-          <th>Side</th>
-          <th>Execution Price</th>
-          <th>Amount</th>
-          <th>Cost</th>
-          <th>Fee</th>
-          <th>PnL</th>
-          <th>Reason</th>
-        </tr>
-      </thead>
-      <tbody id="tradesTableBody">
-        <tr>
-          <td colspan="10" style="text-align: center; color: var(--text-muted); padding: 24px;">
-            No closed trades recorded yet.
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-
-  <!-- ============================================================== -->
   <!-- MODAL: User-Directed Direct Manual Trade Ticket               -->
   <!-- ============================================================== -->
   <div id="tradeModal" class="modal-backdrop" onclick="handleBackdropClick(event)">
@@ -963,6 +1064,21 @@
 
       <div id="playbookStatusAlert" style="display: none; padding: 10px 14px; border-radius: 8px; font-size: 12px; font-weight: 600; margin-bottom: 16px;"></div>
 
+      <!-- Saved Strategies Manager Bar -->
+      <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--card-border); border-radius: 10px; padding: 12px; margin-bottom: 16px;">
+        <div style="font-size: 11px; font-weight: 700; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">
+          📁 Saved Custom Strategies Management
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+          <select id="savedStrategiesSelect" style="flex: 1; min-width: 200px; background: #0b0e14; border: 1px solid var(--card-border); border-radius: 6px; color: var(--text-main); font-size: 12px; padding: 6px 10px;" onchange="onSelectSavedStrategy()">
+            <option value="">-- Select Saved Strategy --</option>
+          </select>
+          <button class="btn btn-primary" style="padding: 6px 12px; font-size: 12px;" onclick="activateSelectedSavedStrategy()">Activate</button>
+          <button class="btn btn-danger" style="padding: 6px 12px; font-size: 12px;" onclick="deleteSelectedSavedStrategy()">Delete</button>
+          <button class="btn" style="padding: 6px 12px; font-size: 12px; background: rgba(255,255,255,0.08); color: var(--text-main);" onclick="createNewStrategyDraft()">+ New Draft</button>
+        </div>
+      </div>
+
       <div class="input-group" style="margin-bottom: 14px;">
         <label>Playbook Preset Quick Load</label>
         <select id="playbookPresetSelect" onchange="loadPlaybookPreset()">
@@ -989,7 +1105,7 @@
 
       <div class="input-group" style="margin-bottom: 16px;">
         <label>Strategy Rules Text</label>
-        <textarea id="playbookTextarea" style="width: 100%; height: 220px; background: #0b0e14; border: 1px solid var(--card-border); border-radius: 8px; color: var(--text-main); font-family: monospace; font-size: 12px; padding: 12px; resize: vertical;"></textarea>
+        <textarea id="playbookTextarea" style="width: 100%; height: 160px; background: #0b0e14; border: 1px solid var(--card-border); border-radius: 8px; color: var(--text-main); font-family: monospace; font-size: 12px; padding: 12px; resize: vertical;"></textarea>
       </div>
 
       <div id="playbookParsedSummary" style="display: none; background: rgba(255,255,255,0.03); border: 1px solid var(--card-border); border-radius: 8px; padding: 12px; margin-bottom: 16px; font-size: 11px;">
@@ -1391,6 +1507,8 @@ Entry TDI overbought then crossover yellow line
 NB. counter trend +/- 1000 points`
     };
 
+    let cachedSavedPlaybooks = [];
+
     async function loadCurrentCustomPlaybookStatus() {
       try {
         const res = await fetch('/api/strategies/custom');
@@ -1399,6 +1517,10 @@ NB. counter trend +/- 1000 points`
         const nameInput = document.getElementById('playbookNameInput');
         const targetSel = document.getElementById('playbookTargetSelect');
         const alert = document.getElementById('playbookStatusAlert');
+        const savedSelect = document.getElementById('savedStrategiesSelect');
+
+        cachedSavedPlaybooks = data.savedPlaybooks || [];
+        renderSavedPlaybooksDropdown(data.activePlaybookId);
 
         if (data.active && data.ruleset) {
           textarea.value = data.ruleset.rawText;
@@ -1408,7 +1530,7 @@ NB. counter trend +/- 1000 points`
           alert.style.background = 'rgba(16, 185, 129, 0.15)';
           alert.style.color = 'var(--green)';
           alert.style.border = '1px solid rgba(16, 185, 129, 0.3)';
-          alert.innerText = `Active Custom Playbook Applied: "${data.ruleset.name}" (Scope: ${data.target})`;
+          alert.innerText = `Active Strategy: "${data.ruleset.name}" (Scope: ${data.target})`;
           renderPlaybookSummary(data.summary);
         } else {
           textarea.value = PLAYBOOK_TEMPLATES.CUSTOM;
@@ -1420,6 +1542,75 @@ NB. counter trend +/- 1000 points`
         }
       } catch (err) {
         console.error('Error loading custom playbook status:', err);
+      }
+    }
+
+    function renderSavedPlaybooksDropdown(activeId = null) {
+      const select = document.getElementById('savedStrategiesSelect');
+      if (!select) return;
+      let html = '<option value="">-- Select Saved Strategy --</option>';
+      cachedSavedPlaybooks.forEach(pb => {
+        const activeTag = (pb.active || pb.id === activeId) ? ' [ACTIVE]' : '';
+        html += `<option value="${pb.id}" ${(pb.active || pb.id === activeId) ? 'selected' : ''}>${pb.name} (${pb.target})${activeTag}</option>`;
+      });
+      select.innerHTML = html;
+    }
+
+    function onSelectSavedStrategy() {
+      const id = document.getElementById('savedStrategiesSelect').value;
+      if (!id) return;
+      const pb = cachedSavedPlaybooks.find(item => item.id === id);
+      if (pb) {
+        document.getElementById('playbookTextarea').value = pb.rawText;
+        document.getElementById('playbookNameInput').value = pb.name;
+        document.getElementById('playbookTargetSelect').value = pb.target;
+      }
+    }
+
+    function createNewStrategyDraft() {
+      document.getElementById('savedStrategiesSelect').value = '';
+      document.getElementById('playbookNameInput').value = `Custom Strategy #${cachedSavedPlaybooks.length + 1}`;
+      document.getElementById('playbookTargetSelect').value = 'ALL';
+      document.getElementById('playbookTextarea').value = PLAYBOOK_TEMPLATES.CUSTOM;
+    }
+
+    async function activateSelectedSavedStrategy() {
+      const id = document.getElementById('savedStrategiesSelect').value;
+      if (!id) {
+        alert('Please select a saved strategy from the dropdown first.');
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/strategies/custom/activate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id })
+        });
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+
+        loadCurrentCustomPlaybookStatus();
+        loadMtfMatrix();
+      } catch (err) {
+        alert('Activation failed: ' + err.message);
+      }
+    }
+
+    async function deleteSelectedSavedStrategy() {
+      const id = document.getElementById('savedStrategiesSelect').value;
+      if (!id) return;
+      if (!confirm('Are you sure you want to delete this saved strategy?')) return;
+
+      try {
+        const res = await fetch(`/api/strategies/custom/${id}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+
+        loadCurrentCustomPlaybookStatus();
+        loadMtfMatrix();
+      } catch (err) {
+        alert('Delete failed: ' + err.message);
       }
     }
 
@@ -1615,41 +1806,81 @@ NB. counter trend +/- 1000 points`
       }
     }
 
+        function switchMainTab(tabName) {
+      document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+
+      if (tabName === 'dashboard') {
+        document.getElementById('tabNavDashboard').classList.add('active');
+        document.getElementById('paneDashboard').classList.add('active');
+      } else if (tabName === 'trades') {
+        document.getElementById('tabNavTrades').classList.add('active');
+        document.getElementById('paneTrades').classList.add('active');
+        loadTrades();
+      } else if (tabName === 'lab') {
+        document.getElementById('tabNavLab').classList.add('active');
+        document.getElementById('paneLab').classList.add('active');
+      }
+    }
+
     function renderTrades(trades) {
       document.getElementById('metricTradesCount').innerText = trades.length;
-      document.getElementById('tradesCountHeader').innerText = trades.length + ' trades';
 
+      const totalPnl = trades.reduce((sum, t) => sum + (t.pnl || 0), 0);
       const winning = trades.filter(t => (t.pnl || 0) > 0).length;
-      const winRate = trades.length > 0 ? ((winning / trades.length) * 100).toFixed(1) + '%' : 'N/A';
-      document.getElementById('metricWinRate').innerText = 'Win Rate: ' + winRate;
+      const losing = trades.filter(t => (t.pnl || 0) < 0).length;
+      const winRate = trades.length > 0 ? ((winning / trades.length) * 100).toFixed(1) + '%' : '0.0%';
+
+      const summaryCount = document.getElementById('tradeSummaryCount');
+      if (summaryCount) summaryCount.innerText = trades.length;
+      const summaryPnl = document.getElementById('tradeSummaryPnl');
+      if (summaryPnl) {
+        summaryPnl.innerText = (totalPnl >= 0 ? '+' : '') + '$' + totalPnl.toFixed(2);
+        summaryPnl.className = totalPnl >= 0 ? 'pnl-pos' : 'pnl-neg';
+      }
+      const summaryWin = document.getElementById('tradeSummaryWinRate');
+      if (summaryWin) summaryWin.innerText = winRate;
+      const summaryWinLoss = document.getElementById('tradeSummaryWinLoss');
+      if (summaryWinLoss) summaryWinLoss.innerText = `${winning}W / ${losing}L`;
 
       const tbody = document.getElementById('tradesTableBody');
+      const execFilter = document.getElementById('tradeFilterExecution')?.value || 'ALL';
 
-      // Filter by active asset class
-      const filtered = currentAssetFilter === 'ALL'
-        ? trades
-        : trades.filter(t => t.assetClass === currentAssetFilter);
+      // Filter by active asset class & execution filter
+      const filtered = trades.filter(t => {
+        const assetMatch = currentAssetFilter === 'ALL' || t.assetClass === currentAssetFilter;
+        let execMatch = true;
+        if (execFilter === 'AUTOMATED') execMatch = !t.reason || !t.reason.toLowerCase().includes('manual');
+        else if (execFilter === 'MANUAL') execMatch = t.reason && t.reason.toLowerCase().includes('manual');
+        return assetMatch && execMatch;
+      });
 
       if (!filtered || filtered.length === 0) {
         const label = currentAssetFilter === 'ALL' ? '' : ` for ${currentAssetFilter}`;
-        tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; color: var(--text-muted); padding: 24px;">No closed trades recorded${label}.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="11" style="text-align: center; color: var(--text-muted); padding: 24px;">No closed trades recorded${label}.</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = filtered.slice(-15).reverse().map(t => {
+      tbody.innerHTML = filtered.map(t => {
         const pnlClass = (t.pnl || 0) >= 0 ? 'pnl-pos' : 'pnl-neg';
         const tagClass = t.assetClass === 'CRYPTO' ? 'tag-crypto' : t.assetClass === 'EQUITY' ? 'tag-equity' : 'tag-forex';
+        const isManual = t.reason && t.reason.toLowerCase().includes('manual');
+        const execTag = isManual
+          ? `<span style="padding:2px 6px; border-radius:4px; font-size:10px; font-weight:600; background:rgba(245,158,11,0.15); color:var(--warning); border:1px solid rgba(245,158,11,0.3);">MANUAL</span>`
+          : `<span style="padding:2px 6px; border-radius:4px; font-size:10px; font-weight:600; background:rgba(59,130,246,0.15); color:var(--accent); border:1px solid rgba(59,130,246,0.3);">AUTO</span>`;
+
         return `
           <tr>
-            <td style="color: var(--text-muted);">${new Date(t.timestamp).toLocaleTimeString()}</td>
+            <td style="color: var(--text-muted); font-size: 11px;">${new Date(t.timestamp).toLocaleString()}</td>
             <td><span class="tag ${tagClass}">${t.assetClass}</span></td>
             <td><strong>${t.symbol}</strong></td>
+            <td>${execTag}</td>
             <td style="color: ${t.side === 'BUY' ? 'var(--green)' : 'var(--red)'}; font-weight: 700;">${t.side}</td>
             <td>$${t.price.toFixed(2)}</td>
             <td>${t.amount.toFixed(4)}</td>
             <td>$${t.cost.toFixed(2)}</td>
-            <td>$${t.fee.toFixed(2)}</td>
-            <td class="${pnlClass}">${t.pnl !== undefined ? '$' + t.pnl.toFixed(2) : '-'}</td>
+            <td>$${(t.fee || 0).toFixed(2)}</td>
+            <td class="${pnlClass}"><strong>${t.pnl !== undefined ? (t.pnl >= 0 ? '+' : '') + '$' + t.pnl.toFixed(2) : '-'}</strong></td>
             <td style="color: var(--text-muted); font-size: 11px;">${t.reason || '-'}</td>
           </tr>
         `;

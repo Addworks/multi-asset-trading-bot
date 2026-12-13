@@ -15,6 +15,7 @@ import { BaseExchangeAdapter } from '../adapters/base.js';
 import { AssetClass, Candle, Signal, TimeFrame } from '../core/types.js';
 import { TimeframeAggregator } from '../core/mtf.js';
 import { Indicators } from '../indicators/index.js';
+import { StorageAdapter } from '../core/storage.js';
 import {
   CustomPlaybookRuleset,
   DEFAULT_FOREX_STOCKS_PLAYBOOK_TEXT,
@@ -151,9 +152,20 @@ export function createServer(context: ServerContext) {
     }
   });
 
-  // Trade History
-  app.get('/api/trades', (req, res) => {
-    res.json(context.portfolio.getTradeHistory());
+  // Trade History (Merged Portfolio Realized + Persistent Log)
+  app.get('/api/trades', async (req, res) => {
+    const portfolioTrades = context.portfolio.getTradeHistory();
+    const storedTrades = await StorageAdapter.getTrades();
+    
+    // Combine and deduplicate
+    const combined = [...portfolioTrades];
+    for (const st of storedTrades) {
+      if (!combined.some(t => Math.abs(t.timestamp - st.timestamp) < 500 && t.symbol === st.symbol)) {
+        combined.push(st as any);
+      }
+    }
+    combined.sort((a, b) => b.timestamp - a.timestamp);
+    res.json(combined);
   });
 
   // Circuit Breaker Control
@@ -275,12 +287,16 @@ export function createServer(context: ServerContext) {
   });
 
   // Custom Configurable Strategy Playbook Endpoints
-  app.get('/api/strategies/custom', (_req, res) => {
+  app.get('/api/strategies/custom', async (_req, res) => {
+    const list = await StorageAdapter.listPlaybooks();
+    const activeRecord = await StorageAdapter.getActivePlaybook();
     res.json({
       active: Boolean(activeCustomPlaybook),
       target: activeCustomTarget,
       ruleset: activeCustomPlaybook ?? null,
       summary: activeCustomPlaybook ? PlaybookParser.summarize(activeCustomPlaybook) : null,
+      savedPlaybooks: list,
+      activePlaybookId: activeRecord?.id ?? null,
       templates: {
         forexStocks: DEFAULT_FOREX_STOCKS_PLAYBOOK_TEXT,
         gold: DEFAULT_GOLD_PLAYBOOK_TEXT
@@ -290,7 +306,7 @@ export function createServer(context: ServerContext) {
 
   app.post('/api/strategies/custom', async (req, res) => {
     try {
-      const { rawText, name = 'Client Custom Playbook', target = 'ALL' } = req.body;
+      const { rawText, name = 'Client Custom Playbook', target = 'ALL', id } = req.body;
       if (!rawText || typeof rawText !== 'string' || !rawText.trim()) {
         return res.status(400).json({ error: 'rawText containing strategy rules is required.' });
       }
@@ -300,13 +316,60 @@ export function createServer(context: ServerContext) {
       activeCustomPlaybook = ruleset;
       activeCustomTarget = target;
 
+      const savedRecord = await StorageAdapter.savePlaybook(name, rawText, target, id);
+
       if (context.applyCustomPlaybook) {
         await context.applyCustomPlaybook(ruleset, target);
       }
 
-      broadcast('PLAYBOOK_UPDATED', { active: true, target, name: ruleset.name, summary });
+      broadcast('PLAYBOOK_UPDATED', { active: true, target, name: ruleset.name, summary, id: savedRecord.id });
       eventBus.emit('log', 'info', `Applied custom MTF playbook "${ruleset.name}" (target: ${target})`);
-      res.json({ success: true, active: true, target, ruleset, summary });
+      res.json({ success: true, active: true, target, ruleset, summary, savedRecord });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/strategies/custom/activate', async (req, res) => {
+    try {
+      const { id } = req.body;
+      if (!id) return res.status(400).json({ error: 'Playbook id is required' });
+
+      const record = await StorageAdapter.activatePlaybook(id);
+      if (!record) return res.status(404).json({ error: 'Playbook not found' });
+
+      const ruleset = PlaybookParser.parse(record.rawText, record.name);
+      const summary = PlaybookParser.summarize(ruleset);
+      activeCustomPlaybook = ruleset;
+      activeCustomTarget = record.target;
+
+      if (context.applyCustomPlaybook) {
+        await context.applyCustomPlaybook(ruleset, record.target);
+      }
+
+      broadcast('PLAYBOOK_UPDATED', { active: true, target: record.target, name: record.name, summary, id: record.id });
+      res.json({ success: true, active: true, target: record.target, ruleset, summary, record });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.delete('/api/strategies/custom/:id', async (req, res) => {
+    try {
+      const { id } = req.params;
+      const success = await StorageAdapter.deletePlaybook(id);
+      if (!success) return res.status(404).json({ error: 'Playbook not found' });
+
+      if (activeCustomPlaybook && StorageAdapter.getActivePlaybook() === null) {
+        activeCustomPlaybook = undefined;
+        activeCustomTarget = 'ALL';
+        if (context.applyCustomPlaybook) {
+          await context.applyCustomPlaybook(undefined, 'ALL');
+        }
+        broadcast('PLAYBOOK_UPDATED', { active: false });
+      }
+
+      res.json({ success: true });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }
@@ -315,6 +378,7 @@ export function createServer(context: ServerContext) {
   app.post('/api/strategies/custom/reset', async (_req, res) => {
     activeCustomPlaybook = undefined;
     activeCustomTarget = 'ALL';
+    await StorageAdapter.clearActivePlaybook();
     if (context.applyCustomPlaybook) {
       await context.applyCustomPlaybook(undefined, 'ALL');
     }
@@ -443,7 +507,21 @@ export function createServer(context: ServerContext) {
   eventBus.on('mtf:snapshot', (snap) => broadcast('MTF_SNAPSHOT', snap));
   eventBus.on('position:opened', (pos) => broadcast('POSITION_OPENED', pos));
   eventBus.on('position:updated', (pos) => broadcast('POSITION_UPDATED', pos));
-  eventBus.on('position:closed', (pos, pnl) => broadcast('POSITION_CLOSED', { pos, pnl }));
+  eventBus.on('position:closed', (pos, pnl) => {
+    StorageAdapter.saveTrade({
+      symbol: pos.symbol,
+      assetClass: pos.assetClass,
+      side: pos.side === 'LONG' ? 'BUY' : 'SELL',
+      price: pos.currentPrice || pos.entryPrice,
+      amount: pos.amount,
+      cost: pos.entryPrice * pos.amount,
+      fee: 0,
+      pnl,
+      reason: 'Closed position',
+      timestamp: Date.now()
+    });
+    broadcast('POSITION_CLOSED', { pos, pnl });
+  });
   eventBus.on('order:filled', (order) => broadcast('ORDER_FILLED', order));
   eventBus.on('trade:executed', (trade) => broadcast('TRADE_EXECUTED', trade));
   eventBus.on('risk:breach', (rule, details) => broadcast('RISK_BREACH', { rule, details }));
