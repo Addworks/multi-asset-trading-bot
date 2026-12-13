@@ -174,8 +174,20 @@ program
       console.log(chalk.bold.bgRed.white(` [RISK BREACH] ${rule}: ${reason} `));
     });
 
+    const mtfHistories = new Map<string, MtfCandleMap>();
+    const higherTimeframes: TimeFrame[] = ['5m', '15m', '1h', '4h', '1d'];
+
+    const getCandles = async (symbol: string, _assetClass: AssetClass, timeframe: TimeFrame, limit: number) => {
+      const mtfMap = mtfHistories.get(symbol);
+      const list = mtfMap?.[timeframe];
+      if (list && list.length > 0) {
+        return list.slice(-limit);
+      }
+      return paperAdapter.fetchCandles(symbol, timeframe, limit);
+    };
+
     // Launch Dashboard Web Server
-    const appServer = createServer({ portfolio, riskManager, paperAdapter, getMtfSnapshots });
+    const appServer = createServer({ portfolio, riskManager, paperAdapter, getMtfSnapshots, getCandles });
     appServer.server.listen(port, () => {
       console.log(chalk.bold.greenBright(`\n✓ Live Dashboard UI running at: `) + chalk.underline.cyan(`http://localhost:${port}`));
       console.log(chalk.dim(`Running MTF (D1→H4→H1→M15→M5→M1) MACD + TDI + SuperTrend engine across Crypto, Equities, and Forex...\n`));
@@ -189,9 +201,6 @@ program
       { sym: 'TSLA', asset: 'EQUITY' as AssetClass, basePrice: 220, strategy: equityMtfStrategy },
       { sym: 'EUR/USD', asset: 'FOREX' as AssetClass, basePrice: 1.0850, strategy: forexMtfStrategy }
     ];
-
-    const mtfHistories = new Map<string, MtfCandleMap>();
-    const higherTimeframes: TimeFrame[] = ['5m', '15m', '1h', '4h', '1d'];
 
     // Seed multi-timeframe histories (D1, H4, H1, M15, M5, M1)
     for (const item of symbols) {

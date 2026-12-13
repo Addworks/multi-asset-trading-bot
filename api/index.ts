@@ -1,10 +1,10 @@
 import { PortfolioTracker } from '../src/core/portfolio.js';
 import { RiskManager } from '../src/core/risk.js';
 import { PaperExchangeAdapter } from '../src/adapters/paper/index.js';
-import { TimeframeAggregator } from '../src/core/mtf.js';
+import { MtfCandleMap, TimeframeAggregator } from '../src/core/mtf.js';
 import { MtfTdiSuperTrendStrategy } from '../src/strategies/mtf-tdi-supertrend.js';
 import { createServer } from '../src/server/server.js';
-import { AssetClass } from '../src/core/types.js';
+import { AssetClass, TimeFrame } from '../src/core/types.js';
 
 const portfolio = new PortfolioTracker(100000, 'USD');
 const riskManager = new RiskManager({
@@ -18,6 +18,7 @@ const paperAdapter = new PaperExchangeAdapter('vercel_paper', 'CRYPTO', 100000);
 const cryptoMtf = new MtfTdiSuperTrendStrategy(['BTC/USDT', 'ETH/USDT'], 'CRYPTO');
 const equityMtf = new MtfTdiSuperTrendStrategy(['AAPL', 'TSLA'], 'EQUITY');
 const forexMtf = new MtfTdiSuperTrendStrategy(['EUR/USD', 'GBP/USD'], 'FOREX');
+const mtfHistories = new Map<string, MtfCandleMap>();
 
 let warmedUp = false;
 async function ensureWarmup() {
@@ -38,6 +39,7 @@ async function ensureWarmup() {
     const mtfMap = await TimeframeAggregator.seedFromAdapter(
       (tf, limit) => paperAdapter.fetchCandles(item.sym, tf, limit)
     );
+    mtfHistories.set(item.sym, mtfMap);
     const latestM1 = mtfMap['1m']?.[mtfMap['1m'].length - 1];
     if (latestM1) {
       await item.strat.onMultiTimeframeCandle(item.sym, latestM1, mtfMap);
@@ -51,11 +53,21 @@ const getMtfSnapshots = () => [
   ...forexMtf.getLatestSnapshots()
 ];
 
+const getCandles = async (symbol: string, _assetClass: AssetClass, timeframe: TimeFrame, limit: number) => {
+  const mtfMap = mtfHistories.get(symbol);
+  const list = mtfMap?.[timeframe];
+  if (list && list.length > 0) {
+    return list.slice(-limit);
+  }
+  return paperAdapter.fetchCandles(symbol, timeframe, limit);
+};
+
 const { app } = createServer({
   portfolio,
   riskManager,
   paperAdapter,
   getMtfSnapshots,
+  getCandles,
   serverless: true
 });
 

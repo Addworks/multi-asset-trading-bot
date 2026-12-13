@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ApexTrade | Multi-Asset Algorithmic Platform</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root {
       --bg: #0b0e14;
@@ -223,6 +224,83 @@
     @media (max-width: 1024px) { .dashboard-layout { grid-template-columns: 1fr; } }
 
     .chart-container { height: 320px; position: relative; margin-top: 12px; }
+
+    /* Instrument Candlestick Chart Terminal */
+    .candle-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--card-border);
+    }
+    .candle-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .candle-select, .candle-input {
+      background: #0b0e14;
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      outline: none;
+    }
+    .candle-select:focus, .candle-input:focus { border-color: var(--accent); }
+    .tf-pills {
+      display: flex;
+      background: #0b0e14;
+      border: 1px solid var(--card-border);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .tf-btn {
+      padding: 4px 9px;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tf-btn.active { background: var(--accent); color: white; }
+    .overlay-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+      background: #0b0e14;
+      border: 1px solid var(--card-border);
+      padding: 5px 10px;
+      border-radius: 6px;
+    }
+    .candle-readout {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+    .candle-readout strong { color: var(--text-main); }
+    .symbol-link {
+      cursor: pointer;
+      color: var(--text-main);
+      text-decoration: underline dotted rgba(59, 130, 246, 0.6);
+      text-underline-offset: 3px;
+    }
+    .symbol-link:hover { color: var(--accent); }
 
     .section-title { font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
 
@@ -499,6 +577,68 @@
     <div style="font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 8px;">
       <span>Active Filter: <strong id="currentFilterLabel" style="color: var(--accent);">All Assets</strong></span>
     </div>
+  </div>
+
+  <!-- Individual Instrument Candlestick Chart Terminal -->
+  <div id="candlestickSection" class="card" style="margin-bottom: 24px;">
+    <div class="candle-toolbar">
+      <div class="candle-controls">
+        <span style="font-size: 15px; font-weight: 700; margin-right: 6px;">🕯️ Instrument Chart</span>
+        <select id="chartAssetClass" class="candle-select" onchange="onChartAssetChange()">
+          <option value="CRYPTO">Crypto</option>
+          <option value="EQUITY">US Equities</option>
+          <option value="FOREX">Forex</option>
+        </select>
+        <select id="chartPresetSymbol" class="candle-select" onchange="onChartPresetChange()">
+          <option value="BTC/USDT">BTC/USDT</option>
+          <option value="ETH/USDT">ETH/USDT</option>
+          <option value="SOL/USDT">SOL/USDT</option>
+        </select>
+        <input id="chartSymbolInput" class="candle-input" type="text" value="BTC/USDT" style="width: 110px;" placeholder="Custom ticker" onkeydown="if(event.key==='Enter') loadInstrumentChart()" />
+        <button class="btn btn-primary" style="padding: 6px 12px; font-size: 12px;" onclick="loadInstrumentChart()">Load</button>
+      </div>
+
+      <div class="candle-controls">
+        <div class="tf-pills" id="chartTfPills">
+          <button class="tf-btn" onclick="setChartTimeframe('1m')">1m</button>
+          <button class="tf-btn" onclick="setChartTimeframe('5m')">5m</button>
+          <button class="tf-btn active" onclick="setChartTimeframe('15m')">15m</button>
+          <button class="tf-btn" onclick="setChartTimeframe('1h')">1h</button>
+          <button class="tf-btn" onclick="setChartTimeframe('4h')">4h</button>
+          <button class="tf-btn" onclick="setChartTimeframe('1d')">1d</button>
+        </div>
+
+        <label class="overlay-check">
+          <input type="checkbox" id="chkSuperTrend" checked onchange="renderCandleOverlays()" />
+          <span>SuperTrend</span>
+        </label>
+        <label class="overlay-check">
+          <input type="checkbox" id="chkM15HLine" checked onchange="renderCandleOverlays()" />
+          <span>M15 H-Line</span>
+        </label>
+
+        <select id="chartOscillatorMode" class="candle-select" onchange="renderOscillatorPane()">
+          <option value="TDI">TDI (Green/Red/Yellow)</option>
+          <option value="MACD">MT5 MACD (12,26,9 SMA)</option>
+        </select>
+
+        <button class="btn btn-success" style="padding: 6px 12px; font-size: 12px;" onclick="tradeActiveChartSymbol()">⚡ Trade Symbol</button>
+      </div>
+    </div>
+
+    <div id="candleReadout" class="candle-readout">
+      <span>Symbol: <strong id="roSymbol">BTC/USDT</strong></span>
+      <span>O: <strong id="roOpen">-</strong></span>
+      <span>H: <strong id="roHigh">-</strong></span>
+      <span>L: <strong id="roLow">-</strong></span>
+      <span>C: <strong id="roClose">-</strong></span>
+      <span>SuperTrend: <strong id="roSuperTrend">-</strong></span>
+      <span>TDI (G/R/Y): <strong id="roTdi">-</strong></span>
+      <span>M15 H-Line: <strong id="roHLine">-</strong></span>
+    </div>
+
+    <div id="candleChartContainer" style="height: 360px; width: 100%; position: relative;"></div>
+    <div id="oscillatorChartContainer" style="height: 165px; width: 100%; margin-top: 8px; border-top: 1px solid var(--card-border); padding-top: 6px; position: relative;"></div>
   </div>
 
   <!-- Chart & Real-Time Strategy Stream -->
@@ -1157,7 +1297,7 @@
         return `
           <tr>
             <td><span class="tag ${tagClass}">${pos.assetClass}</span></td>
-            <td><strong>${pos.symbol}</strong></td>
+            <td><strong class="symbol-link" title="View Candlestick Chart" onclick="viewSymbolChart('${pos.symbol}', '${pos.assetClass}')">${pos.symbol} 📈</strong></td>
             <td style="color: ${pos.side === 'LONG' ? 'var(--green)' : 'var(--red)'}; font-weight: 700;">${pos.side}</td>
             <td>${pos.amount.toFixed(4)}</td>
             <td>$${pos.entryPrice.toFixed(2)}</td>
@@ -1450,7 +1590,7 @@
 
         return `
           <tr>
-            <td><strong>${s.symbol}</strong></td>
+            <td><strong class="symbol-link" title="View Candlestick Chart" onclick="viewSymbolChart('${s.symbol}', '${inferAssetFromSymbol(s.symbol)}')">${s.symbol} 📈</strong></td>
             <td>$${s.currentPrice.toFixed(decimals)}</td>
             <td>${fmtBadge(s.d1Trend, s.d1Trend)}</td>
             <td>${fmtBadge(s.h4h1Aligned, s.h4h1Aligned)} <span style="font-size:10px; color:var(--text-muted);">${h4?.macdBias || ''}/${h1?.macdBias || ''}</span></td>
@@ -1512,17 +1652,341 @@
       }
     }
 
+    // ==============================================================
+    // Individual Instrument Candlestick Chart (Lightweight Charts)
+    // ==============================================================
+    let candleChart = null;
+    let candleSeries = null;
+    let stLineSeries = null;
+    let hLineRef = null;
+
+    let oscChart = null;
+    let oscSeriesList = [];
+    let currentChartTf = '15m';
+    let lastChartPayload = null;
+
+    const chartPresetMap = {
+      CRYPTO: ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'BNB/USDT'],
+      EQUITY: ['AAPL', 'TSLA', 'SPY', 'NVDA', 'QQQ'],
+      FOREX: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD']
+    };
+
+    function initCandleCharts() {
+      const candleEl = document.getElementById('candleChartContainer');
+      const oscEl = document.getElementById('oscillatorChartContainer');
+      if (!candleEl || !oscEl) return;
+
+      if (typeof LightweightCharts === 'undefined') {
+        candleEl.innerHTML = `<div style="padding:40px; text-align:center; color:var(--text-muted); font-size:13px;">Candlestick chart library unavailable offline. Connect to internet to load Lightweight Charts.</div>`;
+        return;
+      }
+
+      const commonLayout = {
+        background: { type: 'solid', color: '#0b0e14' },
+        textColor: '#8b9bb4',
+        fontSize: 11
+      };
+      const commonGrid = {
+        vertLines: { color: 'rgba(35, 42, 59, 0.45)' },
+        horzLines: { color: 'rgba(35, 42, 59, 0.45)' }
+      };
+
+      candleChart = LightweightCharts.createChart(candleEl, {
+        width: candleEl.clientWidth,
+        height: 360,
+        layout: commonLayout,
+        grid: commonGrid,
+        crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+        timeScale: { timeVisible: true, secondsVisible: false, borderColor: '#232a3b' },
+        rightPriceScale: { borderColor: '#232a3b' }
+      });
+
+      candleSeries = candleChart.addCandlestickSeries({
+        upColor: '#10b981',
+        downColor: '#ef4444',
+        borderUpColor: '#10b981',
+        borderDownColor: '#ef4444',
+        wickUpColor: '#10b981',
+        wickDownColor: '#ef4444'
+      });
+
+      stLineSeries = candleChart.addLineSeries({
+        color: '#10b981',
+        lineWidth: 2,
+        priceLineVisible: false,
+        lastValueVisible: false
+      });
+
+      oscChart = LightweightCharts.createChart(oscEl, {
+        width: oscEl.clientWidth,
+        height: 160,
+        layout: commonLayout,
+        grid: commonGrid,
+        timeScale: { timeVisible: true, secondsVisible: false, borderColor: '#232a3b' },
+        rightPriceScale: { borderColor: '#232a3b' }
+      });
+
+      // Keep main chart and oscillator timeScale synced
+      let syncing = false;
+      candleChart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+        if (syncing || !range || !oscChart) return;
+        syncing = true;
+        oscChart.timeScale().setVisibleLogicalRange(range);
+        syncing = false;
+      });
+      oscChart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+        if (syncing || !range || !candleChart) return;
+        syncing = true;
+        candleChart.timeScale().setVisibleLogicalRange(range);
+        syncing = false;
+      });
+
+      // Responsive resizing
+      const resizeObserver = new ResizeObserver(() => {
+        if (candleChart && candleEl.clientWidth > 0) {
+          candleChart.applyOptions({ width: candleEl.clientWidth });
+        }
+        if (oscChart && oscEl.clientWidth > 0) {
+          oscChart.applyOptions({ width: oscEl.clientWidth });
+        }
+      });
+      resizeObserver.observe(candleEl);
+    }
+
+    function onChartAssetChange() {
+      const ac = document.getElementById('chartAssetClass').value;
+      const presetSel = document.getElementById('chartPresetSymbol');
+      const presets = chartPresetMap[ac] || ['BTC/USDT'];
+      presetSel.innerHTML = presets.map(s => `<option value="${s}">${s}</option>`).join('');
+      document.getElementById('chartSymbolInput').value = presets[0];
+      loadInstrumentChart();
+    }
+
+    function onChartPresetChange() {
+      const val = document.getElementById('chartPresetSymbol').value;
+      document.getElementById('chartSymbolInput').value = val;
+      loadInstrumentChart();
+    }
+
+    function setChartTimeframe(tf) {
+      currentChartTf = tf;
+      const pills = document.querySelectorAll('#chartTfPills .tf-btn');
+      pills.forEach(btn => {
+        btn.classList.toggle('active', btn.innerText === tf);
+      });
+      loadInstrumentChart();
+    }
+
+    function viewSymbolChart(symbol, assetClass) {
+      const ac = assetClass || inferAssetFromSymbol(symbol);
+      document.getElementById('chartAssetClass').value = ac;
+      const presetSel = document.getElementById('chartPresetSymbol');
+      const presets = chartPresetMap[ac] || [];
+      presetSel.innerHTML = presets.map(s => `<option value="${s}">${s}</option>`).join('');
+      if (presets.includes(symbol)) presetSel.value = symbol;
+      document.getElementById('chartSymbolInput').value = symbol;
+      loadInstrumentChart();
+      document.getElementById('candlestickSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function tradeActiveChartSymbol() {
+      const sym = document.getElementById('chartSymbolInput').value.trim() || 'BTC/USDT';
+      const ac = document.getElementById('chartAssetClass').value;
+      openTradeModal(sym, ac, 'BUY');
+    }
+
+    function normalizeCandlePoints(payload) {
+      const seen = new Set();
+      const rows = [];
+      for (let i = 0; i < payload.candles.length; i++) {
+        const c = payload.candles[i];
+        const t = Math.floor(c.timestamp / 1000);
+        if (seen.has(t)) continue;
+        seen.add(t);
+        rows.push({ idx: i, time: t, c });
+      }
+      rows.sort((a, b) => a.time - b.time);
+      return rows;
+    }
+
+    async function loadInstrumentChart() {
+      const symbol = document.getElementById('chartSymbolInput').value.trim() || 'BTC/USDT';
+      const assetClass = document.getElementById('chartAssetClass').value;
+
+      try {
+        const res = await fetch(`/api/candles?symbol=${encodeURIComponent(symbol)}&assetClass=${encodeURIComponent(assetClass)}&timeframe=${encodeURIComponent(currentChartTf)}&limit=140`);
+        const payload = await res.json();
+        if (payload.error) throw new Error(payload.error);
+        lastChartPayload = payload;
+        renderCandleOverlays();
+        renderOscillatorPane();
+      } catch (err) {
+        console.error('Failed to load instrument chart:', err);
+      }
+    }
+
+    function renderCandleOverlays() {
+      if (!lastChartPayload || !candleSeries) return;
+      const payload = lastChartPayload;
+      const rows = normalizeCandlePoints(payload);
+      if (rows.length === 0) return;
+
+      const precision = payload.candles[payload.candles.length - 1].close < 10 ? 4 : 2;
+      const minMove = payload.candles[payload.candles.length - 1].close < 10 ? 0.0001 : 0.01;
+      candleSeries.applyOptions({ priceFormat: { type: 'price', precision, minMove } });
+
+      const ohlcData = rows.map(r => ({
+        time: r.time,
+        open: r.c.open,
+        high: r.c.high,
+        low: r.c.low,
+        close: r.c.close
+      }));
+      candleSeries.setData(ohlcData);
+
+      // Update SuperTrend Overlays & Flip Markers
+      const showSt = document.getElementById('chkSuperTrend').checked;
+      const stData = [];
+      const markers = [];
+
+      if (showSt && payload.supertrend) {
+        for (const r of rows) {
+          const val = payload.supertrend.value[r.idx];
+          const dir = payload.supertrend.direction[r.idx];
+          const sig = payload.supertrend.signal[r.idx];
+          if (val !== null && val !== undefined && !isNaN(val)) {
+            stData.push({
+              time: r.time,
+              value: val,
+              color: dir === 'UP' ? '#10b981' : '#ef4444'
+            });
+          }
+          if (sig === 'BUY') {
+            markers.push({ time: r.time, position: 'belowBar', color: '#10b981', shape: 'arrowUp', text: 'ST BUY' });
+          } else if (sig === 'SELL') {
+            markers.push({ time: r.time, position: 'aboveBar', color: '#ef4444', shape: 'arrowDown', text: 'ST SELL' });
+          }
+        }
+      }
+
+      stLineSeries.setData(stData);
+      candleSeries.setMarkers(markers);
+
+      // Update M15 Horizontal Reference Line
+      if (hLineRef) {
+        candleSeries.removePriceLine(hLineRef);
+        hLineRef = null;
+      }
+      const showHLine = document.getElementById('chkM15HLine').checked;
+      if (showHLine && payload.m15HorizontalLine) {
+        hLineRef = candleSeries.createPriceLine({
+          price: payload.m15HorizontalLine,
+          color: '#f59e0b',
+          lineWidth: 2,
+          lineStyle: LightweightCharts.LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: 'M15 H-Line'
+        });
+      }
+
+      // Update Top OHLC & Indicator Readout
+      const lastRow = rows[rows.length - 1];
+      const lastC = lastRow.c;
+      const lastStDir = payload.supertrend?.direction?.[lastRow.idx] ?? '-';
+      const lastTdiG = payload.tdi?.priceLine?.[lastRow.idx];
+      const lastTdiR = payload.tdi?.tradeSignalLine?.[lastRow.idx];
+      const lastTdiY = payload.tdi?.marketBaseLine?.[lastRow.idx];
+
+      document.getElementById('roSymbol').innerText = `${payload.symbol} (${payload.timeframe})`;
+      document.getElementById('roOpen').innerText = lastC.open.toFixed(precision);
+      document.getElementById('roHigh').innerText = lastC.high.toFixed(precision);
+      document.getElementById('roLow').innerText = lastC.low.toFixed(precision);
+      document.getElementById('roClose').innerText = lastC.close.toFixed(precision);
+      document.getElementById('roClose').style.color = lastC.close >= lastC.open ? 'var(--green)' : 'var(--red)';
+      document.getElementById('roSuperTrend').innerText = lastStDir;
+      document.getElementById('roSuperTrend').style.color = lastStDir === 'UP' ? 'var(--green)' : lastStDir === 'DOWN' ? 'var(--red)' : 'var(--text-muted)';
+      document.getElementById('roTdi').innerText =
+        lastTdiG != null ? `${Number(lastTdiG).toFixed(1)} / ${Number(lastTdiR).toFixed(1)} / ${Number(lastTdiY).toFixed(1)}` : '-';
+      document.getElementById('roHLine').innerText = payload.m15HorizontalLine ? `$${Number(payload.m15HorizontalLine).toFixed(precision)}` : 'None';
+
+      candleChart.timeScale().fitContent();
+    }
+
+    function renderOscillatorPane() {
+      if (!lastChartPayload || !oscChart) return;
+      for (const s of oscSeriesList) {
+        oscChart.removeSeries(s);
+      }
+      oscSeriesList = [];
+
+      const mode = document.getElementById('chartOscillatorMode').value;
+      const rows = normalizeCandlePoints(lastChartPayload);
+
+      if (mode === 'TDI') {
+        const tdi = lastChartPayload.tdi;
+        if (!tdi) return;
+
+        const upperS = oscChart.addLineSeries({ color: 'rgba(59, 130, 246, 0.5)', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+        const lowerS = oscChart.addLineSeries({ color: 'rgba(59, 130, 246, 0.5)', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+        const yellowS = oscChart.addLineSeries({ color: '#f59e0b', lineWidth: 2, priceLineVisible: false, lastValueVisible: true, title: 'Yellow' });
+        const redS = oscChart.addLineSeries({ color: '#ef4444', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+        const greenS = oscChart.addLineSeries({ color: '#10b981', lineWidth: 2, priceLineVisible: false, lastValueVisible: true, title: 'TDI' });
+
+        const mapSeries = (arr) => rows
+          .filter(r => arr[r.idx] !== null && arr[r.idx] !== undefined && !isNaN(arr[r.idx]))
+          .map(r => ({ time: r.time, value: arr[r.idx] }));
+
+        upperS.setData(mapSeries(tdi.upperBand));
+        lowerS.setData(mapSeries(tdi.lowerBand));
+        yellowS.setData(mapSeries(tdi.marketBaseLine));
+        redS.setData(mapSeries(tdi.tradeSignalLine));
+        greenS.setData(mapSeries(tdi.priceLine));
+
+        yellowS.createPriceLine({ price: 68, color: 'rgba(239,68,68,0.45)', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted, axisLabelVisible: true, title: 'OB 68' });
+        yellowS.createPriceLine({ price: 32, color: 'rgba(16,185,129,0.45)', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted, axisLabelVisible: true, title: 'OS 32' });
+
+        oscSeriesList.push(upperS, lowerS, yellowS, redS, greenS);
+      } else {
+        const macd = lastChartPayload.macd;
+        if (!macd) return;
+
+        const histS = oscChart.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false });
+        const sigS = oscChart.addLineSeries({ color: '#ef4444', lineWidth: 2, priceLineVisible: false, lastValueVisible: true, title: 'Signal' });
+
+        const histData = rows
+          .filter(r => macd.macdLine[r.idx] !== null && macd.macdLine[r.idx] !== undefined && !isNaN(macd.macdLine[r.idx]))
+          .map(r => ({
+            time: r.time,
+            value: macd.macdLine[r.idx],
+            color: macd.macdLine[r.idx] >= 0 ? 'rgba(16, 185, 129, 0.55)' : 'rgba(239, 68, 68, 0.55)'
+          }));
+
+        const sigData = rows
+          .filter(r => macd.signalLine[r.idx] !== null && macd.signalLine[r.idx] !== undefined && !isNaN(macd.signalLine[r.idx]))
+          .map(r => ({ time: r.time, value: macd.signalLine[r.idx] }));
+
+        histS.setData(histData);
+        sigS.setData(sigData);
+        oscSeriesList.push(histS, sigS);
+      }
+
+      oscChart.timeScale().fitContent();
+    }
+
     // Initialize
     window.addEventListener('DOMContentLoaded', () => {
       initChart();
+      initCandleCharts();
       onModalAssetChange();
       loadPortfolio();
       loadTrades();
       loadMtfMatrix();
+      loadInstrumentChart();
       checkStatus();
       connectWs();
       setInterval(loadPortfolio, 5000);
       setInterval(loadMtfMatrix, 5000);
+      setInterval(loadInstrumentChart, 5000);
       setInterval(checkStatus, 5000);
     });
   </script>

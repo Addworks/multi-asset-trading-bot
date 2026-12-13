@@ -12,8 +12,9 @@ import { StrategyRegistry } from '../strategies/registry.js';
 import { BacktestEngine } from '../backtest/engine.js';
 import { PaperExchangeAdapter } from '../adapters/paper/index.js';
 import { BaseExchangeAdapter } from '../adapters/base.js';
-import { AssetClass, Signal, TimeFrame } from '../core/types.js';
+import { AssetClass, Candle, Signal, TimeFrame } from '../core/types.js';
 import { TimeframeAggregator } from '../core/mtf.js';
+import { Indicators } from '../indicators/index.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -24,6 +25,7 @@ export interface ServerContext {
   paperAdapter?: PaperExchangeAdapter;
   adapters?: Map<AssetClass, BaseExchangeAdapter>;
   getMtfSnapshots?: () => any[];
+  getCandles?: (symbol: string, assetClass: AssetClass, timeframe: TimeFrame, limit: number) => Promise<Candle[]>;
   serverless?: boolean;
 }
 
@@ -95,6 +97,49 @@ export function createServer(context: ServerContext) {
   app.get('/api/mtf-status', (req, res) => {
     const snapshots = context.getMtfSnapshots ? context.getMtfSnapshots() : [];
     res.json(snapshots);
+  });
+
+  // Individual Instrument Candlestick Data + SuperTrend / MT5 MACD / TDI Overlays
+  app.get('/api/candles', async (req, res) => {
+    try {
+      const symbol = String(req.query.symbol || 'BTC/USDT');
+      const assetClass = (String(req.query.assetClass || 'CRYPTO').toUpperCase()) as AssetClass;
+      const timeframeRaw = String(req.query.timeframe || '15m');
+      const validTfs: TimeFrame[] = ['1m', '5m', '15m', '1h', '4h', '1d'];
+      const timeframe: TimeFrame = validTfs.includes(timeframeRaw as TimeFrame) ? (timeframeRaw as TimeFrame) : '15m';
+      const limit = Math.min(500, Math.max(30, parseInt(String(req.query.limit || '120'), 10) || 120));
+
+      let candles: Candle[] = [];
+      if (context.getCandles) {
+        candles = await context.getCandles(symbol, assetClass, timeframe, limit);
+      }
+
+      if (!candles || candles.length === 0) {
+        const adapter = context.adapters?.get(assetClass) ?? context.paperAdapter ?? new PaperExchangeAdapter('chart_sim', assetClass);
+        candles = await adapter.fetchCandles(symbol, timeframe, limit);
+      }
+
+      const closes = candles.map(c => c.close);
+      const supertrend = Indicators.supertrend(candles, 10, 3.0);
+      const macd = Indicators.macd(closes, 12, 26, 9, 'SMA');
+      const tdi = Indicators.tdi(closes, 13, 2, 7, 34, 1.6185);
+
+      const snapshots = context.getMtfSnapshots ? context.getMtfSnapshots() : [];
+      const snap = snapshots.find((s: any) => s.symbol === symbol);
+
+      res.json({
+        symbol,
+        assetClass,
+        timeframe,
+        m15HorizontalLine: snap?.m15HorizontalLine ?? null,
+        candles,
+        supertrend,
+        macd,
+        tdi
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
   });
 
   // Trade History

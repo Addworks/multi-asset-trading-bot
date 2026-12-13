@@ -1,6 +1,7 @@
 import { BaseExchangeAdapter } from '../base.js';
 import { AssetClass, Balance, Candle, Order, Position, Ticker, TimeFrame } from '../../core/types.js';
 import { eventBus } from '../../core/events.js';
+import { TimeframeAggregator } from '../../core/mtf.js';
 
 export class PaperExchangeAdapter extends BaseExchangeAdapter {
   public readonly exchangeId: string;
@@ -60,11 +61,29 @@ export class PaperExchangeAdapter extends BaseExchangeAdapter {
     };
   }
 
+  private getDefaultSeedPrice(symbol: string): number {
+    const s = symbol.toUpperCase();
+    if (s.includes('BTC')) return 65000;
+    if (s.includes('ETH')) return 3400;
+    if (s.includes('SOL')) return 145;
+    if (s.includes('BNB')) return 590;
+    if (s === 'AAPL') return 185;
+    if (s === 'TSLA') return 220;
+    if (s === 'SPY') return 540;
+    if (s === 'NVDA') return 130;
+    if (s === 'QQQ') return 470;
+    if (s === 'US30') return 41000;
+    if (s.includes('JPY')) return 152.5;
+    if (s.includes('GBP')) return 1.265;
+    if (s.includes('EUR')) return 1.085;
+    return this.assetClass === 'CRYPTO' ? 1000 : this.assetClass === 'EQUITY' ? 180 : 1.1;
+  }
+
   public async fetchCandles(symbol: string, timeframe: TimeFrame, limit: number = 100): Promise<Candle[]> {
     // Generate realistic simulated OHLCV history if not provided from external feed
     const candles: Candle[] = [];
-    let currentPrice = this.marketPrices.get(symbol) ?? (this.assetClass === 'CRYPTO' ? 65000 : this.assetClass === 'EQUITY' ? 180 : 1.085);
-    const intervalMs = timeframe === '1m' ? 60000 : timeframe === '5m' ? 300000 : timeframe === '1h' ? 3600000 : 86400000;
+    let currentPrice = this.marketPrices.get(symbol) ?? this.getDefaultSeedPrice(symbol);
+    const intervalMs = TimeframeAggregator.getIntervalMs(timeframe);
     const now = Date.now();
 
     for (let i = limit; i >= 0; i--) {
