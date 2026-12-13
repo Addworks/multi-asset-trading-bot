@@ -787,16 +787,17 @@
           <div class="candle-controls">
             <span style="font-size: 15px; font-weight: 700; margin-right: 6px;">📈 Instrument Chart</span>
             <select id="chartAssetClass" class="candle-select" onchange="onChartAssetChange()">
-              <option value="">Please Select Asset Class...</option>
               <option value="COMMODITY">Commodities (Gold/Silver/Oil)</option>
               <option value="FOREX">Forex</option>
               <option value="CRYPTO">Crypto</option>
               <option value="EQUITY">US Equities</option>
             </select>
             <select id="chartPresetSymbol" class="candle-select" onchange="onChartPresetChange()">
-              <option value="">Please Select Symbol...</option>
+              <option value="XAU/USD">XAU/USD</option>
+              <option value="XAG/USD">XAG/USD</option>
+              <option value="OIL/USD">OIL/USD</option>
             </select>
-            <input id="chartSymbolInput" class="candle-input" type="text" value="BTC/USDT" style="width: 110px;" placeholder="Custom ticker" onkeydown="if(event.key==='Enter') loadInstrumentChart()" />
+            <input id="chartSymbolInput" class="candle-input" type="text" value="XAU/USD" style="width: 110px;" placeholder="Custom ticker" onkeydown="if(event.key==='Enter') loadInstrumentChart()" />
             <button class="btn btn-primary" style="padding: 6px 12px; font-size: 12px;" onclick="loadInstrumentChart()">Load</button>
           </div>
 
@@ -1458,11 +1459,7 @@
       // Sync Instrument Chart dropdowns with selected filter pill
       const chartAcSelect = document.getElementById('chartAssetClass');
       if (chartAcSelect) {
-        if (filter === 'ALL') {
-          chartAcSelect.value = '';
-          const presetSel = document.getElementById('chartPresetSymbol');
-          if (presetSel) presetSel.innerHTML = '<option value="">Please Select Symbol...</option>';
-        } else {
+        if (filter !== 'ALL') {
           chartAcSelect.value = filter;
           onChartAssetChange();
         }
@@ -2744,8 +2741,10 @@ NB. counter trend +/- 1000 points`
       if (presets.length > 0) {
         presetSel.value = presets[0];
         document.getElementById('chartSymbolInput').value = presets[0];
-        loadInstrumentChart();
+      } else {
+        presetSel.value = '';
       }
+      loadInstrumentChart();
     }
 
     function onChartPresetChange() {
