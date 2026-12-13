@@ -2677,7 +2677,8 @@ NB. counter trend +/- 1000 points`
         grid: commonGrid,
         crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
         timeScale: { timeVisible: true, secondsVisible: false, borderColor: '#232a3b' },
-        rightPriceScale: { borderColor: '#232a3b' }
+        rightPriceScale: { borderColor: '#232a3b' },
+        leftPriceScale: { visible: true, borderColor: '#232a3b' }
       });
 
       candleSeries = candleChart.addCandlestickSeries({
@@ -2701,6 +2702,7 @@ NB. counter trend +/- 1000 points`
         lineWidth: 1.5,
         priceLineVisible: false,
         lastValueVisible: false,
+        priceScaleId: 'left',
         title: 'MACD'
       });
 
@@ -2709,6 +2711,7 @@ NB. counter trend +/- 1000 points`
         lineWidth: 1.5,
         priceLineVisible: false,
         lastValueVisible: false,
+        priceScaleId: 'left',
         title: 'Signal'
       });
 
