@@ -16,6 +16,7 @@ import { botConfig } from '../config/index.js';
 import { AssetClass, Candle, TimeFrame } from '../core/types.js';
 import { MtfCandleMap, TimeframeAggregator } from '../core/mtf.js';
 import { MtfTdiSuperTrendStrategy } from '../strategies/mtf-tdi-supertrend.js';
+import { CustomPlaybookRuleset } from '../strategies/playbook-parser.js';
 
 const program = new Command();
 
@@ -146,11 +147,19 @@ program
     await paperAdapter.initialize();
 
     // Strategies running across asset classes (Gold profile for XAU/Crypto, Forex/Stocks profile for FX/Equities)
+    const goldMtfStrategy = new MtfTdiSuperTrendStrategy(['XAU/USD'], 'FOREX', { profile: 'GOLD' });
     const cryptoMtfStrategy = new MtfTdiSuperTrendStrategy(['BTC/USDT', 'ETH/USDT'], 'CRYPTO');
     const equityMtfStrategy = new MtfTdiSuperTrendStrategy(['AAPL', 'TSLA'], 'EQUITY');
-    const forexMtfStrategy = new MtfTdiSuperTrendStrategy(['XAU/USD', 'EUR/USD', 'GBP/USD'], 'FOREX');
+    const forexMtfStrategy = new MtfTdiSuperTrendStrategy(
+      [
+        'EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'USD/CAD', 'AUD/USD', 'NZD/USD',
+        'USD/MXN', 'USD/SEK', 'USD/NOK', 'USD/SGD', 'USD/HKD', 'USD/ZAR', 'USD/TRY', 'USD/PLN'
+      ],
+      'FOREX'
+    );
 
     const getMtfSnapshots = () => [
+      ...goldMtfStrategy.getLatestSnapshots(),
       ...cryptoMtfStrategy.getLatestSnapshots(),
       ...equityMtfStrategy.getLatestSnapshots(),
       ...forexMtfStrategy.getLatestSnapshots()
@@ -186,22 +195,56 @@ program
       return paperAdapter.fetchCandles(symbol, timeframe, limit);
     };
 
-    // Launch Dashboard Web Server
-    const appServer = createServer({ portfolio, riskManager, paperAdapter, getMtfSnapshots, getCandles });
-    appServer.server.listen(port, () => {
-      console.log(chalk.bold.greenBright(`\n✓ Live Dashboard UI running at: `) + chalk.underline.cyan(`http://localhost:${port}`));
-      console.log(chalk.dim(`Running MTF (D1→H4→H1→M15→M5→M1) MACD + TDI + SuperTrend engine across Crypto, Equities, and Forex...\n`));
-    });
-
     // Simulated market loop for paper mode
     const symbols = [
-      { sym: 'XAU/USD', asset: 'FOREX' as AssetClass, basePrice: 2650, strategy: forexMtfStrategy },
+      { sym: 'XAU/USD', asset: 'FOREX' as AssetClass, basePrice: 2650, strategy: goldMtfStrategy },
       { sym: 'BTC/USDT', asset: 'CRYPTO' as AssetClass, basePrice: 65000, strategy: cryptoMtfStrategy },
       { sym: 'ETH/USDT', asset: 'CRYPTO' as AssetClass, basePrice: 3400, strategy: cryptoMtfStrategy },
       { sym: 'AAPL', asset: 'EQUITY' as AssetClass, basePrice: 185, strategy: equityMtfStrategy },
       { sym: 'TSLA', asset: 'EQUITY' as AssetClass, basePrice: 220, strategy: equityMtfStrategy },
-      { sym: 'EUR/USD', asset: 'FOREX' as AssetClass, basePrice: 1.0850, strategy: forexMtfStrategy }
+      { sym: 'EUR/USD', asset: 'FOREX' as AssetClass, basePrice: 1.0850, strategy: forexMtfStrategy },
+      { sym: 'GBP/USD', asset: 'FOREX' as AssetClass, basePrice: 1.2650, strategy: forexMtfStrategy },
+      { sym: 'USD/JPY', asset: 'FOREX' as AssetClass, basePrice: 152.50, strategy: forexMtfStrategy },
+      { sym: 'USD/CHF', asset: 'FOREX' as AssetClass, basePrice: 0.8820, strategy: forexMtfStrategy },
+      { sym: 'USD/CAD', asset: 'FOREX' as AssetClass, basePrice: 1.3950, strategy: forexMtfStrategy },
+      { sym: 'AUD/USD', asset: 'FOREX' as AssetClass, basePrice: 0.6520, strategy: forexMtfStrategy },
+      { sym: 'NZD/USD', asset: 'FOREX' as AssetClass, basePrice: 0.5910, strategy: forexMtfStrategy },
+      { sym: 'USD/MXN', asset: 'FOREX' as AssetClass, basePrice: 20.3500, strategy: forexMtfStrategy },
+      { sym: 'USD/SEK', asset: 'FOREX' as AssetClass, basePrice: 10.9200, strategy: forexMtfStrategy },
+      { sym: 'USD/NOK', asset: 'FOREX' as AssetClass, basePrice: 11.1500, strategy: forexMtfStrategy },
+      { sym: 'USD/SGD', asset: 'FOREX' as AssetClass, basePrice: 1.3480, strategy: forexMtfStrategy },
+      { sym: 'USD/HKD', asset: 'FOREX' as AssetClass, basePrice: 7.7820, strategy: forexMtfStrategy },
+      { sym: 'USD/ZAR', asset: 'FOREX' as AssetClass, basePrice: 18.1500, strategy: forexMtfStrategy },
+      { sym: 'USD/TRY', asset: 'FOREX' as AssetClass, basePrice: 34.8500, strategy: forexMtfStrategy },
+      { sym: 'USD/PLN', asset: 'FOREX' as AssetClass, basePrice: 4.0850, strategy: forexMtfStrategy }
     ];
+
+    const applyCustomPlaybook = async (ruleset: CustomPlaybookRuleset | undefined, target: 'ALL' | 'FOREX_STOCKS' | 'GOLD' = 'ALL') => {
+      if (target === 'ALL' || target === 'GOLD') {
+        goldMtfStrategy.setRuleset(ruleset);
+        cryptoMtfStrategy.setRuleset(ruleset);
+      }
+      if (target === 'ALL' || target === 'FOREX_STOCKS') {
+        forexMtfStrategy.setRuleset(ruleset);
+        equityMtfStrategy.setRuleset(ruleset);
+      }
+      for (const item of symbols) {
+        const mtfMap = mtfHistories.get(item.sym);
+        const lastM1 = mtfMap?.['1m']?.[mtfMap['1m']!.length - 1];
+        if (mtfMap && lastM1) {
+          await item.strategy.onMultiTimeframeCandle(item.sym, lastM1, mtfMap);
+          const snap = item.strategy.getSymbolSnapshot(item.sym);
+          if (snap) eventBus.emit('mtf:snapshot', snap);
+        }
+      }
+    };
+
+    // Launch Dashboard Web Server
+    const appServer = createServer({ portfolio, riskManager, paperAdapter, getMtfSnapshots, getCandles, applyCustomPlaybook });
+    appServer.server.listen(port, () => {
+      console.log(chalk.bold.greenBright(`\n✓ Live Dashboard UI running at: `) + chalk.underline.cyan(`http://localhost:${port}`));
+      console.log(chalk.dim(`Running MTF (D1→H4→H1→M15→M5→M1) MACD + TDI + SuperTrend engine across Crypto, Equities, and Forex...\n`));
+    });
 
     // Seed multi-timeframe histories (D1, H4, H1, M15, M5, M1)
     for (const item of symbols) {

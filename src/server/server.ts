@@ -15,6 +15,12 @@ import { BaseExchangeAdapter } from '../adapters/base.js';
 import { AssetClass, Candle, Signal, TimeFrame } from '../core/types.js';
 import { TimeframeAggregator } from '../core/mtf.js';
 import { Indicators } from '../indicators/index.js';
+import {
+  CustomPlaybookRuleset,
+  DEFAULT_FOREX_STOCKS_PLAYBOOK_TEXT,
+  DEFAULT_GOLD_PLAYBOOK_TEXT,
+  PlaybookParser
+} from '../strategies/playbook-parser.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -26,6 +32,7 @@ export interface ServerContext {
   adapters?: Map<AssetClass, BaseExchangeAdapter>;
   getMtfSnapshots?: () => any[];
   getCandles?: (symbol: string, assetClass: AssetClass, timeframe: TimeFrame, limit: number) => Promise<Candle[]>;
+  applyCustomPlaybook?: (ruleset: CustomPlaybookRuleset | undefined, target?: 'ALL' | 'FOREX_STOCKS' | 'GOLD') => Promise<void> | void;
   serverless?: boolean;
 }
 
@@ -39,6 +46,8 @@ export function createServer(context: ServerContext) {
 
   // Engine configuration state
   let autoExecuteSignals = true; // true = Autonomous, false = Copilot/Approval Mode
+  let activeCustomPlaybook: CustomPlaybookRuleset | undefined;
+  let activeCustomTarget: 'ALL' | 'FOREX_STOCKS' | 'GOLD' = 'ALL';
   const pendingSignals = new Map<string, Signal & { id: string; timestamp: number }>();
 
   // Serve static dashboard UI
@@ -265,6 +274,54 @@ export function createServer(context: ServerContext) {
     }
   });
 
+  // Custom Configurable Strategy Playbook Endpoints
+  app.get('/api/strategies/custom', (_req, res) => {
+    res.json({
+      active: Boolean(activeCustomPlaybook),
+      target: activeCustomTarget,
+      ruleset: activeCustomPlaybook ?? null,
+      summary: activeCustomPlaybook ? PlaybookParser.summarize(activeCustomPlaybook) : null,
+      templates: {
+        forexStocks: DEFAULT_FOREX_STOCKS_PLAYBOOK_TEXT,
+        gold: DEFAULT_GOLD_PLAYBOOK_TEXT
+      }
+    });
+  });
+
+  app.post('/api/strategies/custom', async (req, res) => {
+    try {
+      const { rawText, name = 'Client Custom Playbook', target = 'ALL' } = req.body;
+      if (!rawText || typeof rawText !== 'string' || !rawText.trim()) {
+        return res.status(400).json({ error: 'rawText containing strategy rules is required.' });
+      }
+
+      const ruleset = PlaybookParser.parse(rawText, name);
+      const summary = PlaybookParser.summarize(ruleset);
+      activeCustomPlaybook = ruleset;
+      activeCustomTarget = target;
+
+      if (context.applyCustomPlaybook) {
+        await context.applyCustomPlaybook(ruleset, target);
+      }
+
+      broadcast('PLAYBOOK_UPDATED', { active: true, target, name: ruleset.name, summary });
+      eventBus.emit('log', 'info', `Applied custom MTF playbook "${ruleset.name}" (target: ${target})`);
+      res.json({ success: true, active: true, target, ruleset, summary });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/strategies/custom/reset', async (_req, res) => {
+    activeCustomPlaybook = undefined;
+    activeCustomTarget = 'ALL';
+    if (context.applyCustomPlaybook) {
+      await context.applyCustomPlaybook(undefined, 'ALL');
+    }
+    broadcast('PLAYBOOK_UPDATED', { active: false });
+    res.json({ success: true, active: false, message: 'Reverted to default Gold / Forex & Stocks profiles.' });
+  });
+
   // Execute Backtest on Demand
   app.post('/api/backtest', async (req, res) => {
     try {
@@ -275,10 +332,20 @@ export function createServer(context: ServerContext) {
         timeframe = '1h' as TimeFrame,
         bars = 300,
         initialBalance = 10000,
-        strategyParams = {}
+        strategyParams = {},
+        customRulesText
       } = req.body;
 
-      const strategy = StrategyRegistry.create(strategyId, [symbol], assetClass, strategyParams);
+      const mergedParams: Record<string, any> = { ...strategyParams };
+      if (customRulesText && typeof customRulesText === 'string' && customRulesText.trim()) {
+        mergedParams.customRuleset = PlaybookParser.parse(customRulesText, 'Backtest Custom Playbook');
+        mergedParams.profile = 'CUSTOM';
+      } else if (strategyId === 'mtf-custom' && activeCustomPlaybook) {
+        mergedParams.customRuleset = activeCustomPlaybook;
+        mergedParams.profile = 'CUSTOM';
+      }
+
+      const strategy = StrategyRegistry.create(strategyId, [symbol], assetClass, mergedParams);
       const engine = new BacktestEngine(strategy, {
         symbol,
         assetClass,
@@ -332,6 +399,15 @@ export function createServer(context: ServerContext) {
         circuitBreaker: context.riskManager.isCircuitBreakerActive(),
         pendingSignals: Array.from(pendingSignals.values())
       }));
+
+      ws.on('message', (data) => {
+        try {
+          const parsed = JSON.parse(data.toString());
+          if (parsed.type === 'PING') {
+            ws.send(JSON.stringify({ type: 'PONG', timestamp: Date.now() }));
+          }
+        } catch (_) {}
+      });
 
       ws.on('close', () => {
         activeSockets.delete(ws);

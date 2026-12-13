@@ -508,6 +508,10 @@
       </div>
     </div>
     <div class="header-actions">
+      <button class="btn btn-warning" onclick="openPlaybookModal()">
+        <span>⚡</span> Custom Strategy Configurator
+      </button>
+
       <!-- Direct Manual Trade Pop-Up Button -->
       <button class="btn btn-primary" onclick="openTradeModal()">
         <span>+</span> Place Manual Trade
@@ -941,6 +945,75 @@
     </div>
   </div>
 
+  <!-- ============================================================== -->
+  <!-- MODAL: Custom Strategy Playbook Configurator                    -->
+  <!-- ============================================================== -->
+  <div id="playbookModal" class="modal-backdrop" onclick="handlePlaybookBackdropClick(event)">
+    <div class="modal-content" style="max-width: 720px;" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title">
+          <span>⚡</span> Custom Strategy Playbook Configurator
+        </div>
+        <button class="modal-close" onclick="closePlaybookModal()">&times;</button>
+      </div>
+
+      <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px; line-height: 1.4;">
+        Enter multi-timeframe trading rules in plain text (e.g. D1, H4, H1, M15, M5, M1 with MACD, SuperTrend & TDI rules). The parser will automatically compile and apply them across live & paper engines.
+      </div>
+
+      <div id="playbookStatusAlert" style="display: none; padding: 10px 14px; border-radius: 8px; font-size: 12px; font-weight: 600; margin-bottom: 16px;"></div>
+
+      <div class="input-group" style="margin-bottom: 14px;">
+        <label>Playbook Preset Quick Load</label>
+        <select id="playbookPresetSelect" onchange="loadPlaybookPreset()">
+          <option value="CUSTOM">Custom Strategy (D1 MACD Hist>0 / H4-H1 ST+MACD Sell / M15-M5 ST+MACD Sell / M1 TDI Entry)</option>
+          <option value="FOREX_STOCKS">Default Forex & Stocks Profile</option>
+          <option value="GOLD">Default Gold Scalping Profile (M15 H-Line + ±1000pt)</option>
+        </select>
+      </div>
+
+      <div class="modal-form-grid" style="grid-template-columns: 2fr 1fr; margin-bottom: 14px;">
+        <div class="input-group">
+          <label>Playbook Strategy Name</label>
+          <input id="playbookNameInput" type="text" value="Custom Multi-Timeframe Strategy" placeholder="Strategy Name" />
+        </div>
+        <div class="input-group">
+          <label>Target Scope</label>
+          <select id="playbookTargetSelect">
+            <option value="ALL">ALL Asset Classes</option>
+            <option value="FOREX_STOCKS">Forex & Stocks Only</option>
+            <option value="GOLD">Gold & Crypto Only</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="input-group" style="margin-bottom: 16px;">
+        <label>Strategy Rules Text</label>
+        <textarea id="playbookTextarea" style="width: 100%; height: 220px; background: #0b0e14; border: 1px solid var(--card-border); border-radius: 8px; color: var(--text-main); font-family: monospace; font-size: 12px; padding: 12px; resize: vertical;"></textarea>
+      </div>
+
+      <div id="playbookParsedSummary" style="display: none; background: rgba(255,255,255,0.03); border: 1px solid var(--card-border); border-radius: 8px; padding: 12px; margin-bottom: 16px; font-size: 11px;">
+        <div style="font-weight: 700; color: var(--accent); margin-bottom: 6px;">Parsed Timeframe Rule Matrix:</div>
+        <div id="playbookSummaryContent"></div>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+        <button class="btn btn-danger" style="padding: 6px 12px; font-size: 12px;" onclick="resetCustomPlaybook()">
+          Revert to Default Engine Rules
+        </button>
+
+        <div style="display: flex; gap: 10px;">
+          <button class="btn" style="background: transparent; color: var(--text-muted); border: 1px solid var(--card-border);" onclick="closePlaybookModal()">
+            Cancel
+          </button>
+          <button id="btnApplyPlaybook" class="btn btn-success" onclick="applyCustomPlaybookText()">
+            ⚡ Apply Custom Strategy
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
     let equityChart = null;
     let isAutonomousMode = true;
@@ -958,7 +1031,10 @@
     const quickSymbolsMap = {
       CRYPTO: ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'BNB/USDT', 'AVAX/USDT'],
       EQUITY: ['AAPL', 'TSLA', 'SPY', 'NVDA', 'QQQ', 'MSFT', 'AMZN'],
-      FOREX: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD', 'USD/CAD']
+      FOREX: [
+        'XAU/USD', 'EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'USD/CAD', 'AUD/USD', 'NZD/USD',
+        'USD/MXN', 'USD/SEK', 'USD/NOK', 'USD/SGD', 'USD/HKD', 'USD/ZAR', 'USD/TRY', 'USD/PLN'
+      ]
     };
 
     function initChart() {
@@ -1071,9 +1147,29 @@
       }
     }
 
+    function openPlaybookModal() {
+      const modal = document.getElementById('playbookModal');
+      modal.classList.add('open');
+      loadCurrentCustomPlaybookStatus();
+    }
+
+    function closePlaybookModal() {
+      const modal = document.getElementById('playbookModal');
+      modal.classList.remove('open');
+    }
+
+    function handlePlaybookBackdropClick(event) {
+      if (event.target.id === 'playbookModal') {
+        closePlaybookModal();
+      }
+    }
+
     // Keyboard shortcut: ESC closes modal
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeTradeModal();
+      if (e.key === 'Escape') {
+        closeTradeModal();
+        closePlaybookModal();
+      }
     });
 
     function selectTradeSide(side) {
@@ -1216,6 +1312,188 @@
       if (ac === 'CRYPTO') symInput.value = 'BTC/USDT';
       else if (ac === 'EQUITY') symInput.value = 'AAPL';
       else if (ac === 'FOREX') symInput.value = 'EUR/USD';
+    }
+
+    const PLAYBOOK_TEMPLATES = {
+      CUSTOM: `D1. - SELL
+MACD signal line sell histogram above zero
+
+H4. - H1 
+Super trend signal sell MACD signal sell 
+
+M15 MACD signal line sell
+Super trend signal sell
+
+M5 MACD signal line sell 
+Super trend signal sell 
+
+M1 MACD signal line sell or twists
+Super trend signal sell 
+TDI oversold the crossover yellow line Entry`,
+
+      FOREX_STOCKS: `D1 - Buy
+MACD signal line buy histogram below zero, super trend signal buy
+
+H4. H1
+super trend signal buy, MACD signal buy
+
+M15 MACD twist from bottom to top buy
+Super trend signals buy
+
+M5 MACD signal line buy or twists
+Super trend signal buy
+
+M1 MACD twist
+Super trend signal buy
+TDI overbought then green line cross over yellow line Entry
+
+D1. - SELL
+MACD signal line sell histogram above zero
+
+H4. - H1
+Super trend signal sell MACD signal sell
+
+M15 MACD signal line sell
+Super trend signal sell
+
+M5 MACD signal line sell
+Super trend signal sell
+
+M1 MACD signal line sell or twists
+Super trend signal sell
+TDI oversold the crossover yellow line Entry`,
+
+      GOLD: `Scalping BUY
+D1 MACD trend Buy
+H4 - H1 Must follow trend Buy
+M15 MACD twist from bottom to top Buy
+Super trend signal mark Vertical and Horizontal lines on M15
+TDI crossover below Yellow line
+M5 MACD 5 lines before twist confirmation
+Super trend signal candle close above M15 Horizontal Line BUY
+TDI crossover yellow line BUY
+M1 MACD twist BUY
+Super trend signal candle close above M15 Horizontal Line
+Entry TDI oversold then crossover yellow line
+
+Scalping SELL
+D1 MACD trend Sell
+H4 - H1 MACD signal or twist to follow trend Sell
+M15 MACD signalling Sell signal line
+Super trend signal mark Vertical and Horizontal lines on M15
+TDI crossover above Yellow line
+M5 MACD 5 lines before twist confirmation
+Super trend signal candle close below M15 Horizontal Line Sell
+TDI crossover yellow line Sell
+M1 MACD signal sell
+Super trend signal candle close below M15 Horizontal Line
+Entry TDI overbought then crossover yellow line
+NB. counter trend +/- 1000 points`
+    };
+
+    async function loadCurrentCustomPlaybookStatus() {
+      try {
+        const res = await fetch('/api/strategies/custom');
+        const data = await res.json();
+        const textarea = document.getElementById('playbookTextarea');
+        const nameInput = document.getElementById('playbookNameInput');
+        const targetSel = document.getElementById('playbookTargetSelect');
+        const alert = document.getElementById('playbookStatusAlert');
+
+        if (data.active && data.ruleset) {
+          textarea.value = data.ruleset.rawText;
+          nameInput.value = data.ruleset.name || 'Custom Multi-Timeframe Strategy';
+          targetSel.value = data.target || 'ALL';
+          alert.style.display = 'block';
+          alert.style.background = 'rgba(16, 185, 129, 0.15)';
+          alert.style.color = 'var(--green)';
+          alert.style.border = '1px solid rgba(16, 185, 129, 0.3)';
+          alert.innerText = `Active Custom Playbook Applied: "${data.ruleset.name}" (Scope: ${data.target})`;
+          renderPlaybookSummary(data.summary);
+        } else {
+          textarea.value = PLAYBOOK_TEMPLATES.CUSTOM;
+          alert.style.display = 'block';
+          alert.style.background = 'rgba(59, 130, 246, 0.15)';
+          alert.style.color = 'var(--accent)';
+          alert.style.border = '1px solid rgba(59, 130, 246, 0.3)';
+          alert.innerText = 'Engine running on default profiles. Edit text below to apply your custom strategy.';
+        }
+      } catch (err) {
+        console.error('Error loading custom playbook status:', err);
+      }
+    }
+
+    function loadPlaybookPreset() {
+      const preset = document.getElementById('playbookPresetSelect').value;
+      const textarea = document.getElementById('playbookTextarea');
+      textarea.value = PLAYBOOK_TEMPLATES[preset] || PLAYBOOK_TEMPLATES.CUSTOM;
+    }
+
+    function renderPlaybookSummary(summary) {
+      if (!summary || !Array.isArray(summary)) return;
+      const container = document.getElementById('playbookSummaryContent');
+      const box = document.getElementById('playbookParsedSummary');
+      box.style.display = 'block';
+
+      container.innerHTML = summary.map(item => `
+        <div style="margin-bottom: 4px;">
+          <strong style="color: var(--text-main); display: inline-block; width: 45px;">${item.timeframe.toUpperCase()}:</strong>
+          <span style="color: var(--green);">BUY [${item.buySummary}]</span> |
+          <span style="color: var(--red);">SELL [${item.sellSummary}]</span>
+        </div>
+      `).join('');
+    }
+
+    async function applyCustomPlaybookText() {
+      const btn = document.getElementById('btnApplyPlaybook');
+      const alert = document.getElementById('playbookStatusAlert');
+      const rawText = document.getElementById('playbookTextarea').value;
+      const name = document.getElementById('playbookNameInput').value.trim() || 'Custom Multi-Timeframe Strategy';
+      const target = document.getElementById('playbookTargetSelect').value;
+
+      btn.disabled = true;
+      btn.innerText = 'Compiling...';
+
+      try {
+        const res = await fetch('/api/strategies/custom', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rawText, name, target })
+        });
+
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+
+        alert.style.display = 'block';
+        alert.style.background = 'rgba(16, 185, 129, 0.15)';
+        alert.style.color = 'var(--green)';
+        alert.style.border = '1px solid rgba(16, 185, 129, 0.3)';
+        alert.innerText = `✓ Successfully compiled & applied custom strategy "${name}"!`;
+        renderPlaybookSummary(data.summary);
+        loadMtfMatrix();
+
+        setTimeout(() => closePlaybookModal(), 1600);
+      } catch (err) {
+        alert.style.display = 'block';
+        alert.style.background = 'rgba(239, 68, 68, 0.15)';
+        alert.style.color = 'var(--red)';
+        alert.style.border = '1px solid rgba(239, 68, 68, 0.3)';
+        alert.innerText = 'Compilation failed: ' + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.innerText = '⚡ Apply Custom Strategy';
+      }
+    }
+
+    async function resetCustomPlaybook() {
+      if (!confirm('Are you sure you want to revert to standard Gold and Forex/Stocks rules?')) return;
+      try {
+        await fetch('/api/strategies/custom/reset', { method: 'POST' });
+        loadCurrentCustomPlaybookStatus();
+        loadMtfMatrix();
+      } catch (err) {
+        alert('Reset failed: ' + err.message);
+      }
     }
 
     async function setExecutionMode(auto) {
@@ -1623,15 +1901,26 @@
 
     // Connect WebSocket (with graceful fallback to REST polling in serverless environments)
     let wsFailures = 0;
+        let pingInterval = null;
+
     function connectWs() {
-      if (wsFailures >= 2) return;
       try {
         const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
         const ws = new WebSocket(`${protocol}//${window.location.host}`);
 
-        ws.onopen = () => { wsFailures = 0; };
+        ws.onopen = () => {
+          wsFailures = 0;
+          if (pingInterval) clearInterval(pingInterval);
+          pingInterval = setInterval(() => {
+            if (ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: 'PING' }));
+            }
+          }, 25000);
+        };
+
         ws.onmessage = (event) => {
           const msg = JSON.parse(event.data);
+          if (msg.type === 'PONG') return;
           if (msg.type === 'SIGNAL') {
             addSignalFeed(`[${msg.data.assetClass}] ${msg.data.symbol} ${msg.data.action}: ${msg.data.reason}`, null, msg.data.action, msg.data.assetClass);
           } else if (msg.type === 'SIGNAL_PENDING') {
@@ -1652,11 +1941,14 @@
 
         ws.onerror = () => { wsFailures++; };
         ws.onclose = () => {
+          if (pingInterval) clearInterval(pingInterval);
           wsFailures++;
-          if (wsFailures < 2) setTimeout(connectWs, 3000);
+          const retryDelay = Math.min(30000, Math.pow(2, wsFailures) * 1000);
+          setTimeout(connectWs, retryDelay);
         };
       } catch (err) {
         wsFailures++;
+        setTimeout(connectWs, 5000);
       }
     }
 
@@ -1676,7 +1968,10 @@
     const chartPresetMap = {
       CRYPTO: ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'BNB/USDT'],
       EQUITY: ['AAPL', 'TSLA', 'SPY', 'NVDA', 'QQQ'],
-      FOREX: ['XAU/USD', 'EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD']
+      FOREX: [
+        'XAU/USD', 'EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'USD/CAD', 'AUD/USD', 'NZD/USD',
+        'USD/MXN', 'USD/SEK', 'USD/NOK', 'USD/SGD', 'USD/HKD', 'USD/ZAR', 'USD/TRY', 'USD/PLN'
+      ]
     };
 
     function initCandleCharts() {

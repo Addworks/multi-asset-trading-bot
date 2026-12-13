@@ -19,6 +19,7 @@ export class RiskManager {
       riskPerTradePercent: settings.riskPerTradePercent ?? 1.5,
       dailyLossLimitUsd: settings.dailyLossLimitUsd ?? 500,
       slippageTolerancePercent: settings.slippageTolerancePercent ?? 0.5,
+      maxCurrencyCorrelationCount: settings.maxCurrencyCorrelationCount ?? 2,
     };
 
     this.peakEquity = initialEquity;
@@ -109,6 +110,24 @@ export class RiskManager {
         allowed: false,
         reason: `Max open positions limit reached (${currentPositions.length}/${this.settings.maxOpenPositions})`
       };
+    }
+
+    // Currency Correlation Guardrail check (Prevent currency pair overexposure)
+    if (!existingPosition && signal.assetClass === 'FOREX' && (signal.action === 'BUY' || signal.action === 'SELL')) {
+      const parts = signal.symbol.split('/');
+      if (parts.length === 2) {
+        const [baseCurrency, quoteCurrency] = parts;
+        const baseCount = currentPositions.filter(p => p.assetClass === 'FOREX' && (p.symbol.startsWith(baseCurrency) || p.symbol.endsWith(baseCurrency))).length;
+        const quoteCount = currentPositions.filter(p => p.assetClass === 'FOREX' && (p.symbol.startsWith(quoteCurrency) || p.symbol.endsWith(quoteCurrency))).length;
+
+        const maxAllowed = this.settings.maxCurrencyCorrelationCount ?? 2;
+        if (baseCount >= maxAllowed || quoteCount >= maxAllowed) {
+          return {
+            allowed: false,
+            reason: `Currency correlation limit reached for ${baseCurrency}/${quoteCurrency} (Max ${maxAllowed} correlated positions)`
+          };
+        }
+      }
     }
 
     // Calculate maximum allowable position size in USD

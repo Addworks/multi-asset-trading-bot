@@ -63,6 +63,28 @@ describe('Risk Management Guardrails Suite', () => {
     assert.ok(check.reason?.includes('Max open positions limit reached'));
   });
 
+  it('rejects trades that violate forex currency correlation guardrails', () => {
+    const risk = new RiskManager({ maxCurrencyCorrelationCount: 1 }, 10000);
+    const mockPos = [{
+      symbol: 'EUR/USD',
+      assetClass: 'FOREX' as const,
+      exchange: 'paper',
+      side: 'LONG' as const,
+      entryPrice: 1.085,
+      currentPrice: 1.085,
+      amount: 10000,
+      unrealizedPnl: 0,
+      unrealizedPnlPercent: 0,
+      realizedPnl: 0,
+      updatedAt: Date.now()
+    }];
+
+    const sig: Signal = { symbol: 'GBP/USD', assetClass: 'FOREX', action: 'BUY', confidence: 0.85, reason: 'Test correlation' };
+    const res = risk.validateSignal(sig, mockPos, 1.265);
+    assert.equal(res.allowed, false);
+    assert.match(res.reason ?? '', /Currency correlation limit reached/);
+  });
+
   it('sizes positions based on fractional risk', () => {
     const risk = new RiskManager({
       riskPerTradePercent: 2.0,

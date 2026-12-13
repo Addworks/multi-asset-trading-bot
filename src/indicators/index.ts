@@ -1,6 +1,11 @@
 import { Candle } from '../core/types.js';
 
 export class Indicators {
+  private static cache = new Map<string, { length: number; lastValue: number; data: any }>();
+
+  private static getCacheKey(name: string, args: any[], valuesLength: number): string {
+    return `${name}:${JSON.stringify(args)}:${valuesLength}`;
+  }
   /**
    * Simple Moving Average (SMA)
    */

@@ -2,11 +2,13 @@ import { BaseStrategy } from './base.js';
 import { AssetClass, Candle, Signal, TimeFrame } from '../core/types.js';
 import { MtfCandleMap, TimeframeAggregator } from '../core/mtf.js';
 import { Indicators } from '../indicators/index.js';
+import { CustomPlaybookRuleset, PlaybookParser, TimeframeRuleSpec } from './playbook-parser.js';
 
-export type StrategyProfile = 'GOLD' | 'FOREX_STOCKS';
+export type StrategyProfile = 'GOLD' | 'FOREX_STOCKS' | 'CUSTOM';
 
 export interface MtfTdiSuperTrendParams {
   profile?: StrategyProfile;
+  customRuleset?: CustomPlaybookRuleset;
 
   // MT5 MACD (MACD.mq5)
   macdFast: number;
@@ -132,6 +134,7 @@ export class MtfTdiSuperTrendStrategy extends BaseStrategy {
 
   public resolveProfile(symbol: string): StrategyProfile {
     const params = this.params as MtfTdiSuperTrendParams;
+    if (params.customRuleset) return 'CUSTOM';
     if (params.profile) return params.profile;
 
     const upper = symbol.toUpperCase();
@@ -139,6 +142,22 @@ export class MtfTdiSuperTrendStrategy extends BaseStrategy {
       return 'GOLD';
     }
     return 'FOREX_STOCKS';
+  }
+
+  public setCustomPlaybook(rawText: string, name?: string): CustomPlaybookRuleset {
+    const ruleset = PlaybookParser.parse(rawText, name);
+    this.setRuleset(ruleset);
+    return ruleset;
+  }
+
+  public setRuleset(ruleset: CustomPlaybookRuleset | undefined): void {
+    const params = this.params as MtfTdiSuperTrendParams;
+    params.customRuleset = ruleset;
+    params.profile = ruleset ? 'CUSTOM' : undefined;
+  }
+
+  public getRuleset(): CustomPlaybookRuleset | undefined {
+    return (this.params as MtfTdiSuperTrendParams).customRuleset;
   }
 
   private getState(symbol: string): SymbolRuntimeState {
@@ -219,9 +238,12 @@ export class MtfTdiSuperTrendStrategy extends BaseStrategy {
     const m1AtrValues = Indicators.atr(m1Candles, params.supertrendAtrPeriod);
     const currentAtr = m1AtrValues[m1AtrValues.length - 1] || (candle.close * 0.002);
 
-    const evalOutcome = profile === 'GOLD'
-      ? this.evaluateGoldProfile(symbol, candle, m15Candles, m5Candles, stages, state, currentAtr)
-      : this.evaluateForexStocksProfile(symbol, candle, stages, state, currentAtr);
+    const evalOutcome =
+      profile === 'CUSTOM' && params.customRuleset
+        ? this.evaluateCustomRuleset(symbol, candle, m15Candles, m5Candles, stages, state, currentAtr, params.customRuleset)
+        : profile === 'GOLD'
+        ? this.evaluateGoldProfile(symbol, candle, m15Candles, m5Candles, stages, state, currentAtr)
+        : this.evaluateForexStocksProfile(symbol, candle, stages, state, currentAtr);
 
     const buyScore = Object.values(stages).filter(s => s.passedBuy).length;
     const sellScore = Object.values(stages).filter(s => s.passedSell).length;
@@ -629,6 +651,247 @@ export class MtfTdiSuperTrendStrategy extends BaseStrategy {
             supertrend: m1Eval.supertrendDir ?? 'DOWN'
           },
           meta: { profile: 'FOREX_STOCKS', setupType: 'TREND_SELL', score: '6/6' }
+        };
+      }
+    }
+
+    return { d1Trend, h4h1Aligned, activeSetup, signal };
+  }
+
+  /**
+   * Dynamic evaluator for user-entered Custom Playbooks parsed via PlaybookParser.
+   */
+  private evaluateCustomRuleset(
+    symbol: string,
+    candle: Candle,
+    m15Candles: Candle[],
+    m5Candles: Candle[],
+    stages: Record<'1d' | '4h' | '1h' | '15m' | '5m' | '1m', TimeframeConfluence>,
+    state: SymbolRuntimeState,
+    currentAtr: number,
+    ruleset: CustomPlaybookRuleset
+  ): {
+    d1Trend: 'BUY' | 'SELL' | 'NEUTRAL';
+    h4h1Aligned: 'BUY' | 'SELL' | 'DIVERGENT';
+    activeSetup: MtfChecklistSnapshot['activeSetup'];
+    signal: Signal | null;
+  } {
+    const params = this.params as MtfTdiSuperTrendParams;
+    const tfs: Array<'1d' | '4h' | '1h' | '15m' | '5m' | '1m'> = ['1d', '4h', '1h', '15m', '5m', '1m'];
+
+    const m15Last = m15Candles[m15Candles.length - 1];
+    const m5Last = m5Candles[m5Candles.length - 1];
+
+    // If M15 horizontal line marking is requested on either side, maintain anchor when M15 SuperTrend aligns
+    const markM15 = ruleset.buy['15m'].horizontalLine === 'MARK' || ruleset.sell['15m'].horizontalLine === 'MARK';
+    if (markM15) {
+      const m15Eval = stages['15m'];
+      if (m15Eval.supertrendSignal === 'BUY') {
+        state.m15HorizontalLine = m15Last.close;
+        state.m15VerticalLineTime = m15Last.timestamp;
+        state.m15AnchorDirection = 'BUY';
+      } else if (m15Eval.supertrendSignal === 'SELL') {
+        state.m15HorizontalLine = m15Last.close;
+        state.m15VerticalLineTime = m15Last.timestamp;
+        state.m15AnchorDirection = 'SELL';
+      } else if (state.m15HorizontalLine === null && m15Eval.supertrendDir) {
+        state.m15HorizontalLine = m15Last.close;
+        state.m15VerticalLineTime = m15Last.timestamp;
+        state.m15AnchorDirection = m15Eval.supertrendDir === 'UP' ? 'BUY' : 'SELL';
+      }
+    }
+
+    const checkTfRule = (
+      tf: '1d' | '4h' | '1h' | '15m' | '5m' | '1m',
+      spec: TimeframeRuleSpec,
+      side: 'BUY' | 'SELL'
+    ): boolean => {
+      if (!spec.enabled) return true;
+      const ev = stages[tf];
+
+      // 1. MACD rule check
+      let macdOk = true;
+      switch (spec.macd) {
+        case 'SIGNAL_BUY':
+          macdOk = ev.macdSignalLineBias === 'BUY' || ev.macdTwist === 'BUY';
+          break;
+        case 'SIGNAL_SELL':
+          macdOk = ev.macdSignalLineBias === 'SELL' || ev.macdTwist === 'SELL';
+          break;
+        case 'TWIST_BUY':
+          macdOk = ev.macdTwist === 'BUY';
+          break;
+        case 'TWIST_SELL':
+          macdOk = ev.macdTwist === 'SELL';
+          break;
+        case 'SIGNAL_OR_TWIST_BUY':
+          macdOk = ev.macdSignalLineBias === 'BUY' || ev.macdTwist === 'BUY';
+          break;
+        case 'SIGNAL_OR_TWIST_SELL':
+          macdOk = ev.macdSignalLineBias === 'SELL' || ev.macdTwist === 'SELL';
+          break;
+        case 'PRE_TWIST_BUY':
+          macdOk = ev.macdPreTwist === 'BUY' || ev.macdTwist === 'BUY' || ev.macdSignalLineBias === 'BUY';
+          break;
+        case 'PRE_TWIST_SELL':
+          macdOk = ev.macdPreTwist === 'SELL' || ev.macdTwist === 'SELL' || ev.macdSignalLineBias === 'SELL';
+          break;
+      }
+
+      if (spec.histogramZone === 'BELOW_ZERO' && ev.macdValue >= 0) macdOk = false;
+      if (spec.histogramZone === 'ABOVE_ZERO' && ev.macdValue <= 0) macdOk = false;
+
+      // 2. SuperTrend rule check
+      let stOk = true;
+      if (spec.supertrend === 'BUY') {
+        stOk = ev.supertrendDir === 'UP' || ev.supertrendSignal === 'BUY';
+      } else if (spec.supertrend === 'SELL') {
+        stOk = ev.supertrendDir === 'DOWN' || ev.supertrendSignal === 'SELL';
+      }
+
+      // 3. M15 Horizontal Line check
+      let hLineOk = true;
+      const refClose = tf === '5m' ? m5Last.close : candle.close;
+      if (spec.horizontalLine === 'CLOSE_ABOVE' && state.m15HorizontalLine !== null) {
+        hLineOk = refClose > state.m15HorizontalLine;
+      } else if (spec.horizontalLine === 'CLOSE_BELOW' && state.m15HorizontalLine !== null) {
+        hLineOk = refClose < state.m15HorizontalLine;
+      }
+
+      // 4. TDI rule check
+      let tdiOk = true;
+      switch (spec.tdi) {
+        case 'OVERBOUGHT_CROSS_YELLOW_BUY':
+          tdiOk = state.m1TdiWasOverbought && (ev.tdiSignal === 'CROSS_ABOVE_YELLOW' || ev.tdiPriceLine > ev.tdiYellowLine);
+          break;
+        case 'OVERSOLD_CROSS_YELLOW_BUY':
+          tdiOk = state.m1TdiWasOversold && (ev.tdiSignal === 'CROSS_ABOVE_YELLOW' || ev.tdiPriceLine > ev.tdiYellowLine);
+          break;
+        case 'OVERSOLD_CROSS_YELLOW_SELL':
+          tdiOk = state.m1TdiWasOversold && (ev.tdiSignal === 'CROSS_BELOW_YELLOW_BEAR' || ev.tdiPriceLine < ev.tdiYellowLine);
+          break;
+        case 'OVERBOUGHT_CROSS_YELLOW_SELL':
+          tdiOk = state.m1TdiWasOverbought && (ev.tdiSignal === 'CROSS_BELOW_YELLOW_BEAR' || ev.tdiPriceLine < ev.tdiYellowLine);
+          break;
+        case 'CROSS_BELOW_YELLOW':
+          tdiOk = ev.tdiSignal === 'CROSS_BELOW_YELLOW' || ev.tdiPriceLine <= ev.tdiYellowLine + 5;
+          break;
+        case 'CROSS_ABOVE_YELLOW':
+          tdiOk = ev.tdiSignal === 'CROSS_ABOVE_YELLOW_BEAR' || ev.tdiPriceLine >= ev.tdiYellowLine - 5;
+          break;
+        case 'CROSS_YELLOW':
+          tdiOk = side === 'BUY'
+            ? (ev.tdiSignal === 'CROSS_ABOVE_YELLOW' || ev.tdiPriceLine > ev.tdiYellowLine)
+            : (ev.tdiSignal === 'CROSS_BELOW_YELLOW_BEAR' || ev.tdiPriceLine < ev.tdiYellowLine);
+          break;
+      }
+
+      return macdOk && stOk && hLineOk && tdiOk;
+    };
+
+    for (const tf of tfs) {
+      stages[tf].passedBuy = checkTfRule(tf, ruleset.buy[tf], 'BUY');
+      stages[tf].passedSell = checkTfRule(tf, ruleset.sell[tf], 'SELL');
+    }
+
+    const d1Trend: 'BUY' | 'SELL' | 'NEUTRAL' =
+      stages['1d'].passedBuy ? 'BUY' :
+      stages['1d'].passedSell ? 'SELL' :
+      'NEUTRAL';
+
+    const h4h1Aligned: 'BUY' | 'SELL' | 'DIVERGENT' =
+      (d1Trend === 'BUY' && stages['4h'].passedBuy && stages['1h'].passedBuy) ? 'BUY' :
+      (d1Trend === 'SELL' && stages['4h'].passedSell && stages['1h'].passedSell) ? 'SELL' :
+      'DIVERGENT';
+
+    const allBuyPass = tfs.every(tf => stages[tf].passedBuy) && tfs.some(tf => ruleset.buy[tf].enabled);
+    const allSellPass = tfs.every(tf => stages[tf].passedSell) && tfs.some(tf => ruleset.sell[tf].enabled);
+
+    let signal: Signal | null = null;
+    let activeSetup: MtfChecklistSnapshot['activeSetup'] = 'NONE';
+
+    if (params.enableTrendScalp) {
+      if (allBuyPass) {
+        activeSetup = 'TREND_BUY';
+        state.m1TdiWasOversold = false;
+        state.m1TdiWasOverbought = false;
+        const stopLoss = Math.max(0.0001, candle.close - currentAtr * 2);
+        const takeProfit = candle.close + currentAtr * 2 * params.riskRewardRatio;
+
+        signal = {
+          symbol,
+          assetClass: this.assetClass,
+          action: 'BUY',
+          confidence: 0.90,
+          reason: `Custom Playbook BUY (${ruleset.name}): All configured D1→M1 rules matched`,
+          targetPrice: candle.close,
+          stopLoss,
+          takeProfit,
+          indicators: {
+            profile: 'CUSTOM',
+            playbook: ruleset.name,
+            d1MacdHist: Number(stages['1d'].macdValue.toFixed(5)),
+            m1TdiPrice: stages['1m'].tdiPriceLine,
+            m1TdiYellow: stages['1m'].tdiYellowLine
+          },
+          meta: { profile: 'CUSTOM', playbook: ruleset.name, setupType: 'TREND_BUY' }
+        };
+      } else if (allSellPass) {
+        activeSetup = 'TREND_SELL';
+        state.m1TdiWasOversold = false;
+        state.m1TdiWasOverbought = false;
+        const stopLoss = candle.close + currentAtr * 2;
+        const takeProfit = Math.max(0.0001, candle.close - currentAtr * 2 * params.riskRewardRatio);
+
+        signal = {
+          symbol,
+          assetClass: this.assetClass,
+          action: 'SELL',
+          confidence: 0.90,
+          reason: `Custom Playbook SELL (${ruleset.name}): All configured D1→M1 rules matched`,
+          targetPrice: candle.close,
+          stopLoss,
+          takeProfit,
+          indicators: {
+            profile: 'CUSTOM',
+            playbook: ruleset.name,
+            d1MacdHist: Number(stages['1d'].macdValue.toFixed(5)),
+            m1TdiPrice: stages['1m'].tdiPriceLine,
+            m1TdiYellow: stages['1m'].tdiYellowLine
+          },
+          meta: { profile: 'CUSTOM', playbook: ruleset.name, setupType: 'TREND_SELL' }
+        };
+      }
+    }
+
+    if (!signal && ruleset.counterTrendEnabled) {
+      const targetOffset = ruleset.counterTrendTargetPoints * params.pointSize;
+      const m1Eval = stages['1m'];
+      if (m1Eval.tdiPriceLine >= params.tdiOverbought && m1Eval.supertrendDir === 'UP' && m1Eval.tdiPriceLine < m1Eval.tdiSignalLine) {
+        activeSetup = 'COUNTER_SELL';
+        signal = {
+          symbol,
+          assetClass: this.assetClass,
+          action: 'SELL',
+          confidence: 0.72,
+          reason: `Custom Playbook Counter-Trend SELL (±${ruleset.counterTrendTargetPoints} pts)`,
+          targetPrice: candle.close,
+          stopLoss: candle.close + currentAtr * 2,
+          takeProfit: Math.max(0.0001, candle.close - targetOffset),
+          meta: { profile: 'CUSTOM', setupType: 'COUNTER_TREND' }
+        };
+      } else if (m1Eval.tdiPriceLine <= params.tdiOversold && m1Eval.supertrendSignal === 'BUY') {
+        activeSetup = 'COUNTER_BUY';
+        signal = {
+          symbol,
+          assetClass: this.assetClass,
+          action: 'BUY',
+          confidence: 0.72,
+          reason: `Custom Playbook Counter-Trend BUY (±${ruleset.counterTrendTargetPoints} pts)`,
+          targetPrice: candle.close,
+          stopLoss: Math.max(0.0001, candle.close - currentAtr * 2),
+          takeProfit: candle.close + targetOffset,
+          meta: { profile: 'CUSTOM', setupType: 'COUNTER_TREND' }
         };
       }
     }

@@ -105,6 +105,7 @@ export interface RiskSettings {
   riskPerTradePercent: number;
   dailyLossLimitUsd: number;
   slippageTolerancePercent: number;
+  maxCurrencyCorrelationCount?: number;
 }
 
 export interface BacktestConfig {

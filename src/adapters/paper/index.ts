@@ -75,8 +75,12 @@ export class PaperExchangeAdapter extends BaseExchangeAdapter {
     if (s === 'QQQ') return 470;
     if (s === 'US30') return 41000;
     if (s.includes('JPY')) return 152.5;
-    if (s.includes('GBP')) return 1.265;
-    if (s.includes('EUR')) return 1.085;
+    if (s.includes('CHF')) return 0.8820;
+    if (s.includes('CAD')) return 1.3950;
+    if (s.includes('AUD')) return 0.6520;
+    if (s.includes('NZD')) return 0.5910;
+    if (s.includes('GBP')) return 1.2650;
+    if (s.includes('EUR')) return 1.0850;
     return this.assetClass === 'CRYPTO' ? 1000 : this.assetClass === 'EQUITY' ? 180 : 1.1;
   }
 
