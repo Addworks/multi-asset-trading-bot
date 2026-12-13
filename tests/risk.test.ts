@@ -43,7 +43,22 @@ describe('Risk Management Guardrails Suite', () => {
     assert.ok(check.reason?.includes('Circuit breaker active'));
   });
 
-  it('enforces maximum open positions limit', () => {
+  it('does not restrict position count by default unless maxOpenPositions is specified', () => {
+    const risk = new RiskManager({}, 10000);
+    const signal: Signal = {
+      symbol: 'SOL/USDT',
+      assetClass: 'CRYPTO',
+      action: 'BUY',
+      confidence: 0.8,
+      reason: 'Breakout'
+    };
+
+    const mockPositions: any[] = Array(10).fill({ symbol: 'OTHER' });
+    const check = risk.validateSignal(signal, mockPositions, 150);
+    assert.equal(check.allowed, true);
+  });
+
+  it('enforces maximum open positions limit when explicitly configured', () => {
     const risk = new RiskManager({ maxOpenPositions: 2 }, 10000);
     const signal: Signal = {
       symbol: 'SOL/USDT',

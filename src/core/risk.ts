@@ -15,7 +15,7 @@ export class RiskManager {
       maxDrawdownPercent: settings.maxDrawdownPercent ?? 10.0,
       defaultStopLossPercent: settings.defaultStopLossPercent ?? 2.5,
       defaultTakeProfitPercent: settings.defaultTakeProfitPercent ?? 5.0,
-      maxOpenPositions: settings.maxOpenPositions ?? 5,
+      maxOpenPositions: settings.maxOpenPositions,
       riskPerTradePercent: settings.riskPerTradePercent ?? 1.5,
       dailyLossLimitUsd: settings.dailyLossLimitUsd ?? 500,
       slippageTolerancePercent: settings.slippageTolerancePercent ?? 0.5,
@@ -103,9 +103,9 @@ export class RiskManager {
       return { allowed: false, reason: 'Signal is HOLD' };
     }
 
-    // Position count check for new positions
+    // Position count check for new positions (if maxOpenPositions is specified)
     const existingPosition = currentPositions.find(p => p.symbol === signal.symbol);
-    if (!existingPosition && currentPositions.length >= this.settings.maxOpenPositions && (signal.action === 'BUY' || signal.action === 'SELL')) {
+    if (!existingPosition && this.settings.maxOpenPositions !== undefined && currentPositions.length >= this.settings.maxOpenPositions && (signal.action === 'BUY' || signal.action === 'SELL')) {
       return {
         allowed: false,
         reason: `Max open positions limit reached (${currentPositions.length}/${this.settings.maxOpenPositions})`

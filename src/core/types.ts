@@ -101,7 +101,7 @@ export interface RiskSettings {
   maxDrawdownPercent: number;
   defaultStopLossPercent: number;
   defaultTakeProfitPercent: number;
-  maxOpenPositions: number;
+  maxOpenPositions?: number;
   riskPerTradePercent: number;
   dailyLossLimitUsd: number;
   slippageTolerancePercent: number;
