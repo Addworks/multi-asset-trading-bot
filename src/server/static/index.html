@@ -819,6 +819,10 @@
               <input type="checkbox" id="chkM15HLine" checked onchange="renderCandleOverlays()" />
               <span>M15 H-Line</span>
             </label>
+            <label class="overlay-check">
+              <input type="checkbox" id="chkMacdOverlay" onchange="renderCandleOverlays()" />
+              <span>MACD Overlay</span>
+            </label>
 
             <select id="chartOscillatorMode" class="candle-select" onchange="renderOscillatorPane()">
               <option value="TDI">TDI (Green/Red/Yellow)</option>
@@ -837,6 +841,7 @@
           <span>C: <strong id="roClose">-</strong></span>
           <span>SuperTrend: <strong id="roSuperTrend">-</strong></span>
           <span>TDI (G/R/Y): <strong id="roTdi">-</strong></span>
+          <span>MACD (Hist/Sig): <strong id="roMacd">-</strong></span>
           <span>M15 H-Line: <strong id="roHLine">-</strong></span>
         </div>
 
@@ -2626,6 +2631,8 @@ NB. counter trend +/- 1000 points`
     let candleChart = null;
     let candleSeries = null;
     let stLineSeries = null;
+    let macdOverlaySeries = null;
+    let macdSignalOverlaySeries = null;
     let hLineRef = null;
 
     let oscChart = null;
@@ -2687,6 +2694,22 @@ NB. counter trend +/- 1000 points`
         lineWidth: 2,
         priceLineVisible: false,
         lastValueVisible: false
+      });
+
+      macdOverlaySeries = candleChart.addLineSeries({
+        color: '#3b82f6',
+        lineWidth: 1.5,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        title: 'MACD'
+      });
+
+      macdSignalOverlaySeries = candleChart.addLineSeries({
+        color: '#ef4444',
+        lineWidth: 1.5,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        title: 'Signal'
       });
 
       oscChart = LightweightCharts.createChart(oscEl, {
@@ -2853,6 +2876,25 @@ NB. counter trend +/- 1000 points`
       stLineSeries.setData(stData);
       candleSeries.setMarkers(markers);
 
+      // Update MACD Overlay on Main Chart
+      const showMacdOverlay = document.getElementById('chkMacdOverlay').checked;
+      const macdOverlayData = [];
+      const macdSigOverlayData = [];
+      if (showMacdOverlay && payload.macd) {
+        for (const r of rows) {
+          const mVal = payload.macd.macdLine[r.idx];
+          const sVal = payload.macd.signalLine[r.idx];
+          if (mVal !== null && mVal !== undefined && !isNaN(mVal)) {
+            macdOverlayData.push({ time: r.time, value: mVal });
+          }
+          if (sVal !== null && sVal !== undefined && !isNaN(sVal)) {
+            macdSigOverlayData.push({ time: r.time, value: sVal });
+          }
+        }
+      }
+      macdOverlaySeries.setData(macdOverlayData);
+      macdSignalOverlaySeries.setData(macdSigOverlayData);
+
       // Update M15 Horizontal Reference Line
       if (hLineRef) {
         candleSeries.removePriceLine(hLineRef);
@@ -2878,6 +2920,9 @@ NB. counter trend +/- 1000 points`
       const lastTdiR = payload.tdi?.tradeSignalLine?.[lastRow.idx];
       const lastTdiY = payload.tdi?.marketBaseLine?.[lastRow.idx];
 
+      const lastMacdM = payload.macd?.macdLine?.[lastRow.idx];
+      const lastMacdS = payload.macd?.signalLine?.[lastRow.idx];
+
       document.getElementById('roSymbol').innerText = `${payload.symbol} (${payload.timeframe})`;
       document.getElementById('roOpen').innerText = lastC.open.toFixed(precision);
       document.getElementById('roHigh').innerText = lastC.high.toFixed(precision);
@@ -2888,6 +2933,8 @@ NB. counter trend +/- 1000 points`
       document.getElementById('roSuperTrend').style.color = lastStDir === 'UP' ? 'var(--green)' : lastStDir === 'DOWN' ? 'var(--red)' : 'var(--text-muted)';
       document.getElementById('roTdi').innerText =
         lastTdiG != null ? `${Number(lastTdiG).toFixed(1)} / ${Number(lastTdiR).toFixed(1)} / ${Number(lastTdiY).toFixed(1)}` : '-';
+      document.getElementById('roMacd').innerText =
+        lastMacdM != null ? `${Number(lastMacdM).toFixed(2)} / ${Number(lastMacdS).toFixed(2)}` : '-';
       document.getElementById('roHLine').innerText = payload.m15HorizontalLine ? `$${Number(payload.m15HorizontalLine).toFixed(precision)}` : 'None';
 
       candleChart.timeScale().fitContent();
