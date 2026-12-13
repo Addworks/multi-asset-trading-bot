@@ -275,8 +275,8 @@ export class Indicators {
    */
   public static supertrend(
     candles: Candle[],
-    atrPeriod: number = 10,
-    multiplier: number = 3.0
+    atrPeriod: number = 3,
+    multiplier: number = 1.0
   ): {
     value: number[];
     direction: Array<'UP' | 'DOWN' | null>;

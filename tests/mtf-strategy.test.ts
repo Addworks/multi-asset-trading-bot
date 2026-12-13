@@ -48,7 +48,7 @@ describe('MT5 Indicators (MACD SMA, TDI, SuperTrend Plus)', () => {
     const up = Array.from({ length: 20 }, (_, i) => 122 + i * 3.0);
     const candles = makeCandles([...down, ...up], 1700000000000, 60000, 2);
 
-    const st = Indicators.supertrend(candles, 10, 3.0);
+    const st = Indicators.supertrend(candles, 3, 1.0);
     assert.equal(st.direction[18], 'DOWN');
     assert.equal(st.direction[candles.length - 1], 'UP');
     assert.ok(st.signal.includes('BUY'), 'Expected a SuperTrend BUY flip signal on reversal');

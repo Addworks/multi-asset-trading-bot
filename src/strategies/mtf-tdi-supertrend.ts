@@ -112,8 +112,8 @@ export class MtfTdiSuperTrendStrategy extends BaseStrategy {
       tdiOversold: 32,
       tdiOverbought: 68,
 
-      supertrendAtrPeriod: 10,
-      supertrendMultiplier: 3.0,
+      supertrendAtrPeriod: 3,
+      supertrendMultiplier: 1.0,
       supertrendBarWindow: 2,
 
       enableTrendScalp: true,
