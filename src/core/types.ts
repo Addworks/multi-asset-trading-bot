@@ -1,4 +1,4 @@
-export type AssetClass = 'CRYPTO' | 'EQUITY' | 'FOREX';
+export type AssetClass = 'CRYPTO' | 'EQUITY' | 'FOREX' | 'COMMODITY';
 
 export type OrderSide = 'BUY' | 'SELL';
 

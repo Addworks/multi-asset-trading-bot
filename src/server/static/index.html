@@ -24,6 +24,7 @@
       --tag-crypto: #8b5cf6;
       --tag-equity: #06b6d4;
       --tag-forex: #f97316;
+      --tag-commodity: #eab308;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
@@ -233,6 +234,7 @@
     .dot-crypto { width: 8px; height: 8px; border-radius: 50%; background: var(--tag-crypto); display: inline-block; }
     .dot-equity { width: 8px; height: 8px; border-radius: 50%; background: var(--tag-equity); display: inline-block; }
     .dot-forex { width: 8px; height: 8px; border-radius: 50%; background: var(--tag-forex); display: inline-block; }
+    .dot-commodity { width: 8px; height: 8px; border-radius: 50%; background: var(--tag-commodity); display: inline-block; }
 
     .grid-metrics {
       display: grid;
@@ -363,6 +365,7 @@
     .tag-crypto { background: rgba(139, 92, 246, 0.2); color: var(--tag-crypto); border: 1px solid rgba(139, 92, 246, 0.3); }
     .tag-equity { background: rgba(6, 182, 212, 0.2); color: var(--tag-equity); border: 1px solid rgba(6, 182, 212, 0.3); }
     .tag-forex { background: rgba(249, 115, 22, 0.2); color: var(--tag-forex); border: 1px solid rgba(249, 115, 22, 0.3); }
+    .tag-commodity { background: rgba(234, 179, 8, 0.2); color: var(--tag-commodity); border: 1px solid rgba(234, 179, 8, 0.3); }
 
     .input-row {
       display: grid;
@@ -639,6 +642,9 @@
           <button class="filter-pill" id="pillForex" onclick="setAssetFilter('FOREX')">
             <span class="dot-forex"></span> Forex <span id="countForex" class="filter-count">0</span>
           </button>
+          <button class="filter-pill" id="pillCommodity" onclick="setAssetFilter('COMMODITY')">
+            <span class="dot-commodity"></span> Commodities <span id="countCommodity" class="filter-count">0</span>
+          </button>
         </div>
 
         <div style="font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 8px;">
@@ -652,9 +658,10 @@
           <div class="candle-controls">
             <span style="font-size: 15px; font-weight: 700; margin-right: 6px;">📈 Instrument Chart</span>
             <select id="chartAssetClass" class="candle-select" onchange="onChartAssetChange()">
+              <option value="COMMODITY">Commodities (Gold/Silver/Oil)</option>
+              <option value="FOREX">Forex</option>
               <option value="CRYPTO">Crypto</option>
               <option value="EQUITY">US Equities</option>
-              <option value="FOREX">Forex</option>
             </select>
             <select id="chartPresetSymbol" class="candle-select" onchange="onChartPresetChange()">
               <option value="BTC/USDT">BTC/USDT</option>
@@ -876,9 +883,10 @@
           <div class="input-group">
             <label>Asset Class</label>
             <select id="btAssetClass" onchange="updateDefaultSymbols()">
+              <option value="COMMODITY">Commodities</option>
+              <option value="FOREX">Forex</option>
               <option value="CRYPTO">Crypto</option>
               <option value="EQUITY">US Equities</option>
-              <option value="FOREX">Forex</option>
             </select>
           </div>
           <div class="input-group">
@@ -974,9 +982,10 @@
         <div class="input-group">
           <label>Target Platform / Asset Class</label>
           <select id="modalAssetClass" onchange="onModalAssetChange()">
+            <option value="COMMODITY">Commodities (Gold, Silver, Oil)</option>
+            <option value="FOREX">Forex (OANDA / MT5)</option>
             <option value="CRYPTO">Crypto (CCXT / Binance)</option>
             <option value="EQUITY">US Equities (Alpaca)</option>
-            <option value="FOREX">Forex (OANDA / MT5)</option>
           </select>
         </div>
 
@@ -1145,12 +1154,13 @@
 
     // Quick symbol suggestions per asset class
     const quickSymbolsMap = {
-      CRYPTO: ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'BNB/USDT', 'AVAX/USDT'],
-      EQUITY: ['AAPL', 'TSLA', 'SPY', 'NVDA', 'QQQ', 'MSFT', 'AMZN'],
+      COMMODITY: ['XAU/USD', 'XAG/USD', 'OIL/USD', 'NGAS/USD'],
       FOREX: [
-        'XAU/USD', 'EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'USD/CAD', 'AUD/USD', 'NZD/USD',
+        'EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'USD/CAD', 'AUD/USD', 'NZD/USD',
         'USD/MXN', 'USD/SEK', 'USD/NOK', 'USD/SGD', 'USD/HKD', 'USD/ZAR', 'USD/TRY', 'USD/PLN'
-      ]
+      ],
+      CRYPTO: ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'BNB/USDT', 'AVAX/USDT'],
+      EQUITY: ['AAPL', 'TSLA', 'SPY', 'NVDA', 'QQQ', 'MSFT', 'AMZN']
     };
 
     function initChart() {
@@ -1313,7 +1323,8 @@
       const amtInput = document.getElementById('modalAmount');
       const chipsContainer = document.getElementById('quickSymbolChips');
 
-      if (ac === 'CRYPTO') { symInput.value = 'BTC/USDT'; amtInput.value = '0.05'; }
+      if (ac === 'COMMODITY') { symInput.value = 'XAU/USD'; amtInput.value = '10'; }
+      else if (ac === 'CRYPTO') { symInput.value = 'BTC/USDT'; amtInput.value = '0.05'; }
       else if (ac === 'EQUITY') { symInput.value = 'AAPL'; amtInput.value = '10'; }
       else if (ac === 'FOREX') { symInput.value = 'EUR/USD'; amtInput.value = '10000'; }
 
@@ -1425,7 +1436,8 @@
     function updateDefaultSymbols() {
       const ac = document.getElementById('btAssetClass').value;
       const symInput = document.getElementById('btSymbol');
-      if (ac === 'CRYPTO') symInput.value = 'BTC/USDT';
+      if (ac === 'COMMODITY') symInput.value = 'XAU/USD';
+      else if (ac === 'CRYPTO') symInput.value = 'BTC/USDT';
       else if (ac === 'EQUITY') symInput.value = 'AAPL';
       else if (ac === 'FOREX') symInput.value = 'EUR/USD';
     }
@@ -1765,7 +1777,11 @@ NB. counter trend +/- 1000 points`
 
       tbody.innerHTML = filtered.map(pos => {
         const pnlClass = pos.unrealizedPnl >= 0 ? 'pnl-pos' : 'pnl-neg';
-        const tagClass = pos.assetClass === 'CRYPTO' ? 'tag-crypto' : pos.assetClass === 'EQUITY' ? 'tag-equity' : 'tag-forex';
+        const tagClass =
+          pos.assetClass === 'CRYPTO' ? 'tag-crypto' :
+          pos.assetClass === 'EQUITY' ? 'tag-equity' :
+          pos.assetClass === 'COMMODITY' ? 'tag-commodity' :
+          'tag-forex';
         return `
           <tr>
             <td><span class="tag ${tagClass}">${pos.assetClass}</span></td>
@@ -1863,7 +1879,11 @@ NB. counter trend +/- 1000 points`
 
       tbody.innerHTML = filtered.map(t => {
         const pnlClass = (t.pnl || 0) >= 0 ? 'pnl-pos' : 'pnl-neg';
-        const tagClass = t.assetClass === 'CRYPTO' ? 'tag-crypto' : t.assetClass === 'EQUITY' ? 'tag-equity' : 'tag-forex';
+        const tagClass =
+          t.assetClass === 'CRYPTO' ? 'tag-crypto' :
+          t.assetClass === 'EQUITY' ? 'tag-equity' :
+          t.assetClass === 'COMMODITY' ? 'tag-commodity' :
+          'tag-forex';
         const isManual = t.reason && t.reason.toLowerCase().includes('manual');
         const execTag = isManual
           ? `<span style="padding:2px 6px; border-radius:4px; font-size:10px; font-weight:600; background:rgba(245,158,11,0.15); color:var(--warning); border:1px solid rgba(245,158,11,0.3);">MANUAL</span>`
@@ -2050,8 +2070,10 @@ NB. counter trend +/- 1000 points`
     // Multi-Timeframe Confluence Matrix
     // ==============================================================
     function inferAssetFromSymbol(sym) {
-      if (sym.includes('USDT') || sym.includes('BTC') || sym.includes('ETH')) return 'CRYPTO';
-      if (sym.includes('/')) return 'FOREX';
+      const upper = sym.toUpperCase();
+      if (upper.includes('XAU') || upper.includes('XAG') || upper.includes('GOLD') || upper.includes('OIL')) return 'COMMODITY';
+      if (upper.includes('USDT') || upper.includes('BTC') || upper.includes('ETH') || upper.includes('SOL') || upper.includes('BNB')) return 'CRYPTO';
+      if (upper.includes('/')) return 'FOREX';
       return 'EQUITY';
     }
 
@@ -2099,7 +2121,8 @@ NB. counter trend +/- 1000 points`
         const hLineStr = s.m15HorizontalLine ? `$${s.m15HorizontalLine.toFixed(decimals)}` : '-';
         const bestDir = s.buyScore >= s.sellScore ? 'BUY' : 'SELL';
         const bestScore = Math.max(s.buyScore, s.sellScore);
-        const profileLabel = s.profile === 'GOLD' ? 'GOLD' : 'FX/STOCK';
+        const assetClass = inferAssetFromSymbol(s.symbol);
+        const profileLabel = s.profile === 'GOLD' ? (assetClass === 'COMMODITY' ? 'COMMODITY' : 'GOLD/SCALP') : (assetClass === 'EQUITY' ? 'EQUITY' : 'FX/STOCK');
         const d1HistTag = s.profile === 'FOREX_STOCKS' && d1 ? ` <span style="font-size:10px; color:var(--text-muted);">${d1.macdValue < 0 ? 'Hist<0' : 'Hist>0'}</span>` : '';
 
         return `
@@ -2197,12 +2220,13 @@ NB. counter trend +/- 1000 points`
     let lastChartPayload = null;
 
     const chartPresetMap = {
-      CRYPTO: ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'BNB/USDT'],
-      EQUITY: ['AAPL', 'TSLA', 'SPY', 'NVDA', 'QQQ'],
+      COMMODITY: ['XAU/USD', 'XAG/USD', 'OIL/USD'],
       FOREX: [
-        'XAU/USD', 'EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'USD/CAD', 'AUD/USD', 'NZD/USD',
+        'EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'USD/CAD', 'AUD/USD', 'NZD/USD',
         'USD/MXN', 'USD/SEK', 'USD/NOK', 'USD/SGD', 'USD/HKD', 'USD/ZAR', 'USD/TRY', 'USD/PLN'
-      ]
+      ],
+      CRYPTO: ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'BNB/USDT'],
+      EQUITY: ['AAPL', 'TSLA', 'SPY', 'NVDA', 'QQQ']
     };
 
     function initCandleCharts() {

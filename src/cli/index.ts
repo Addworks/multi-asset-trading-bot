@@ -147,7 +147,7 @@ program
     await paperAdapter.initialize();
 
     // Strategies running across asset classes (Gold profile for XAU/Crypto, Forex/Stocks profile for FX/Equities)
-    const goldMtfStrategy = new MtfTdiSuperTrendStrategy(['XAU/USD'], 'FOREX', { profile: 'GOLD' });
+    const goldMtfStrategy = new MtfTdiSuperTrendStrategy(['XAU/USD', 'XAG/USD', 'OIL/USD'], 'COMMODITY', { profile: 'GOLD' });
     const cryptoMtfStrategy = new MtfTdiSuperTrendStrategy(['BTC/USDT', 'ETH/USDT'], 'CRYPTO');
     const equityMtfStrategy = new MtfTdiSuperTrendStrategy(['AAPL', 'TSLA'], 'EQUITY');
     const forexMtfStrategy = new MtfTdiSuperTrendStrategy(
@@ -197,7 +197,9 @@ program
 
     // Simulated market loop for paper mode
     const symbols = [
-      { sym: 'XAU/USD', asset: 'FOREX' as AssetClass, basePrice: 2650, strategy: goldMtfStrategy },
+      { sym: 'XAU/USD', asset: 'COMMODITY' as AssetClass, basePrice: 2650, strategy: goldMtfStrategy },
+      { sym: 'XAG/USD', asset: 'COMMODITY' as AssetClass, basePrice: 31.50, strategy: goldMtfStrategy },
+      { sym: 'OIL/USD', asset: 'COMMODITY' as AssetClass, basePrice: 71.20, strategy: goldMtfStrategy },
       { sym: 'BTC/USDT', asset: 'CRYPTO' as AssetClass, basePrice: 65000, strategy: cryptoMtfStrategy },
       { sym: 'ETH/USDT', asset: 'CRYPTO' as AssetClass, basePrice: 3400, strategy: cryptoMtfStrategy },
       { sym: 'AAPL', asset: 'EQUITY' as AssetClass, basePrice: 185, strategy: equityMtfStrategy },

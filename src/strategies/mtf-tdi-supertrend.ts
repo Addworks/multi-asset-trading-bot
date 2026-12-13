@@ -95,7 +95,7 @@ export class MtfTdiSuperTrendStrategy extends BaseStrategy {
     const defaultPointSize =
       assetClass === 'FOREX' ? 0.0001 :
       assetClass === 'EQUITY' ? 0.01 :
-      1.0; // Gold / Crypto / Indices
+      1.0; // Commodity (Gold/Silver/Oil) / Crypto / Indices
 
     const defaultParams: MtfTdiSuperTrendParams = {
       macdFast: 12,
@@ -132,13 +132,13 @@ export class MtfTdiSuperTrendStrategy extends BaseStrategy {
     });
   }
 
-  public resolveProfile(symbol: string): StrategyProfile {
+    public resolveProfile(symbol: string): StrategyProfile {
     const params = this.params as MtfTdiSuperTrendParams;
     if (params.customRuleset) return 'CUSTOM';
     if (params.profile) return params.profile;
 
     const upper = symbol.toUpperCase();
-    if (upper.includes('XAU') || upper.includes('GOLD') || this.assetClass === 'CRYPTO') {
+    if (upper.includes('XAU') || upper.includes('XAG') || upper.includes('GOLD') || upper.includes('OIL') || this.assetClass === 'COMMODITY' || this.assetClass === 'CRYPTO') {
       return 'GOLD';
     }
     return 'FOREX_STOCKS';

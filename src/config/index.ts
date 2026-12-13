@@ -5,7 +5,7 @@ dotenv.config();
 
 const configSchema = z.object({
   PORT: z.coerce.number().default(4000),
-  DEFAULT_ASSET_CLASS: z.enum(['CRYPTO', 'EQUITY', 'FOREX']).default('CRYPTO'),
+  DEFAULT_ASSET_CLASS: z.enum(['CRYPTO', 'EQUITY', 'FOREX', 'COMMODITY']).default('CRYPTO'),
   
   // Crypto (CCXT)
   CRYPTO_EXCHANGE: z.string().default('binance'),
