@@ -7,9 +7,13 @@ export class PortfolioTracker {
   private positions: Map<string, Position> = new Map(); // key: symbol
   private tradeHistory: TradeRecord[] = [];
 
-  constructor(initialCapital: number = 10000, baseCurrency: string = 'USD') {
+  constructor(initialCapital: number = 0, baseCurrency: string = 'USD') {
     this.initialCapital = initialCapital;
     this.setBalance(baseCurrency, initialCapital, 0);
+  }
+
+  public setInitialCapital(capital: number): void {
+    this.initialCapital = capital;
   }
 
   public setBalance(currency: string, free: number, used: number = 0): void {
@@ -155,11 +159,12 @@ export class PortfolioTracker {
 
   public getSummary() {
     const equity = this.getTotalEquity();
-    const netPnl = equity - this.initialCapital;
-    const returnPct = ((equity - this.initialCapital) / this.initialCapital) * 100;
+    const startingCap = this.initialCapital > 0 ? this.initialCapital : equity;
+    const netPnl = equity - startingCap;
+    const returnPct = startingCap > 0 ? ((equity - startingCap) / startingCap) * 100 : 0;
 
     return {
-      initialCapital: this.initialCapital,
+      initialCapital: startingCap,
       currentEquity: equity,
       netPnl,
       returnPercent: returnPct,

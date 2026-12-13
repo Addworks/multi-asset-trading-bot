@@ -16,6 +16,7 @@ import { AssetClass, Candle, Signal, TimeFrame } from '../core/types.js';
 import { TimeframeAggregator } from '../core/mtf.js';
 import { Indicators } from '../indicators/index.js';
 import { StorageAdapter } from '../core/storage.js';
+import { AssetRegistry } from '../core/assets.js';
 import {
   CustomPlaybookRuleset,
   DEFAULT_FOREX_STOCKS_PLAYBOOK_TEXT,
@@ -147,6 +148,68 @@ export function createServer(context: ServerContext) {
         macd,
         tdi
       });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Dynamic Asset Management Endpoints
+  app.get('/api/assets', (_req, res) => {
+    res.json({
+      assets: AssetRegistry.getAssets(),
+      enabledAssets: AssetRegistry.getEnabledAssets()
+    });
+  });
+
+  app.post('/api/assets', (req, res) => {
+    try {
+      const { symbol, assetClass, basePrice = 100 } = req.body;
+      if (!symbol || !assetClass) {
+        return res.status(400).json({ error: 'symbol and assetClass are required.' });
+      }
+
+      const config = AssetRegistry.addAsset(symbol, assetClass, Number(basePrice));
+      if (context.paperAdapter) {
+        context.paperAdapter.setMarketPrice(config.symbol, config.basePrice);
+      }
+
+      broadcast('ASSET_ADDED', config);
+      eventBus.emit('log', 'info', `Dynamically added asset ${config.symbol} (${config.assetClass}) @ $${config.basePrice}`);
+      res.json({ success: true, asset: config, assets: AssetRegistry.getAssets() });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/assets/toggle', (req, res) => {
+    try {
+      const { symbol, enabled } = req.body;
+      if (!symbol || typeof enabled !== 'boolean') {
+        return res.status(400).json({ error: 'symbol and enabled (boolean) are required.' });
+      }
+
+      const config = AssetRegistry.toggleAsset(symbol, enabled);
+      if (!config) {
+        return res.status(404).json({ error: 'Asset not found.' });
+      }
+
+      broadcast('ASSET_TOGGLED', config);
+      res.json({ success: true, asset: config, assets: AssetRegistry.getAssets() });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.delete('/api/assets/:symbol', (req, res) => {
+    try {
+      const { symbol } = req.params;
+      const success = AssetRegistry.removeAsset(symbol);
+      if (!success) {
+        return res.status(404).json({ error: 'Asset not found.' });
+      }
+
+      broadcast('ASSET_REMOVED', { symbol });
+      res.json({ success: true, symbol, assets: AssetRegistry.getAssets() });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
     }

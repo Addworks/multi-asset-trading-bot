@@ -135,15 +135,16 @@ program
     console.log(chalk.bold.white(`  APEXTRADE MULTI-ASSET ENGINE [PAPER TRADING]`));
     console.log(chalk.bold.green('========================================================'));
 
-    const portfolio = new PortfolioTracker(100000, 'USD');
+    const startingCash = 25000;
+    const portfolio = new PortfolioTracker(startingCash, 'USD');
     const riskManager = new RiskManager({
       maxPositionSizeUsd: 15000,
       maxDrawdownPercent: 8.0,
       riskPerTradePercent: 1.5,
       dailyLossLimitUsd: 1500
-    }, 100000);
+    }, startingCash);
 
-    const paperAdapter = new PaperExchangeAdapter('paper_main', 'CRYPTO', 100000);
+    const paperAdapter = new PaperExchangeAdapter('paper_main', 'CRYPTO', startingCash);
     await paperAdapter.initialize();
 
     // Strategies running across asset classes (Gold profile for XAU/Crypto, Forex/Stocks profile for FX/Equities)

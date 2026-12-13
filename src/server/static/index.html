@@ -572,6 +572,10 @@
     </div>
 
     <div class="header-actions">
+      <button class="btn" style="background: rgba(139,92,246,0.15); color: #a78bfa; border: 1px solid rgba(139,92,246,0.3);" onclick="openAssetModal()">
+        ➕ Manage Assets
+      </button>
+
       <button class="btn btn-warning" onclick="openPlaybookModal()">
         ⚡ Custom Strategy Configurator
       </button>
@@ -605,12 +609,12 @@
     <div class="grid-metrics">
       <div class="card">
         <div class="metric-title">Total Portfolio Equity</div>
-        <div id="metricEquity" class="metric-value">$100,000.00</div>
+        <div id="metricEquity" class="metric-value">$0.00</div>
         <div id="metricReturn" class="metric-sub pnl-pos">+0.00% Overall</div>
       </div>
       <div class="card">
         <div class="metric-title">Available Cash / Free Balance</div>
-        <div id="metricCash" class="metric-value">$100,000.00</div>
+        <div id="metricCash" class="metric-value">$0.00</div>
         <div id="metricUsed" class="metric-sub">Used Margin: $0.00</div>
       </div>
       <div class="card">
@@ -1056,6 +1060,61 @@
   </div>
 
   <!-- ============================================================== -->
+  <!-- MODAL: Dynamic Asset Configurator & Asset Adder                -->
+  <!-- ============================================================== -->
+  <div id="assetModal" class="modal-backdrop" onclick="handleAssetBackdropClick(event)">
+    <div class="modal-content" style="max-width: 620px;" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title">
+          <span>➕</span> Dynamic Asset & Instrument Configurator
+        </div>
+        <button class="modal-close" onclick="closeAssetModal()">&times;</button>
+      </div>
+
+      <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
+        Add new tradable instruments or toggle active instruments dynamically across paper & live streams. Total portfolio equity updates in real-time as assets are added.
+      </div>
+
+      <div id="assetModalAlert" style="display: none; padding: 10px; border-radius: 8px; font-size: 12px; margin-bottom: 14px;"></div>
+
+      <!-- Form to Add New Asset -->
+      <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--card-border); border-radius: 10px; padding: 14px; margin-bottom: 18px;">
+        <div style="font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 10px;">Add New Custom Asset</div>
+        <div class="modal-form-grid" style="grid-template-columns: 1fr 1fr 1fr;">
+          <div class="input-group">
+            <label>Symbol Ticker</label>
+            <input id="newAssetSymbol" type="text" placeholder="e.g. SOL/USD or NVDA" />
+          </div>
+          <div class="input-group">
+            <label>Asset Class</label>
+            <select id="newAssetClass">
+              <option value="COMMODITY">Commodity</option>
+              <option value="FOREX">Forex</option>
+              <option value="CRYPTO">Crypto</option>
+              <option value="EQUITY">US Equities</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label>Base Price ($)</label>
+            <input id="newAssetPrice" type="number" step="0.01" value="100.00" />
+          </div>
+        </div>
+        <button class="btn btn-primary" style="margin-top: 12px; width: 100%; font-size: 13px;" onclick="submitNewAsset()">➕ Add Asset to Platform</button>
+      </div>
+
+      <!-- Active Registered Assets List -->
+      <div>
+        <div style="font-size: 12px; font-weight: 700; color: var(--text-main); margin-bottom: 8px;">Registered Trading Assets (<span id="assetCountBadge">0</span>)</div>
+        <div id="assetListContainer" style="max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;"></div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; margin-top: 18px;">
+        <button class="btn" style="background: transparent; color: var(--text-muted); border: 1px solid var(--card-border);" onclick="closeAssetModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
   <!-- MODAL: Custom Strategy Playbook Configurator                    -->
   <!-- ============================================================== -->
   <div id="playbookModal" class="modal-backdrop" onclick="handlePlaybookBackdropClick(event)">
@@ -1273,6 +1332,23 @@
       }
     }
 
+    function openAssetModal() {
+      const modal = document.getElementById('assetModal');
+      modal.classList.add('open');
+      loadRegisteredAssets();
+    }
+
+    function closeAssetModal() {
+      const modal = document.getElementById('assetModal');
+      modal.classList.remove('open');
+    }
+
+    function handleAssetBackdropClick(event) {
+      if (event.target.id === 'assetModal') {
+        closeAssetModal();
+      }
+    }
+
     function openPlaybookModal() {
       const modal = document.getElementById('playbookModal');
       modal.classList.add('open');
@@ -1295,6 +1371,7 @@
       if (e.key === 'Escape') {
         closeTradeModal();
         closePlaybookModal();
+        closeAssetModal();
       }
     });
 
@@ -1732,6 +1809,110 @@ NB. counter trend +/- 1000 points`
         metricMode.innerText = 'Copilot (Approval)';
         metricMode.style.color = 'var(--warning)';
         signalsTitle.innerText = 'Pending Approvals (Copilot)';
+      }
+    }
+
+    async function loadRegisteredAssets() {
+      try {
+        const res = await fetch('/api/assets');
+        const data = await res.json();
+        const list = data.assets || [];
+        const badge = document.getElementById('assetCountBadge');
+        if (badge) badge.innerText = list.length;
+
+        const container = document.getElementById('assetListContainer');
+        if (!container) return;
+
+        if (list.length === 0) {
+          container.innerHTML = '<div style="color: var(--text-muted); font-size: 12px; text-align: center; padding: 12px;">No custom assets added yet.</div>';
+          return;
+        }
+
+        container.innerHTML = list.map(item => `
+          <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.03); border: 1px solid var(--card-border); border-radius: 8px; padding: 8px 12px; font-size: 12px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span class="tag tag-${item.assetClass.toLowerCase()}">${item.assetClass}</span>
+              <strong>${item.symbol}</strong>
+              <span style="color: var(--text-muted); font-size: 11px;">Base: $${item.basePrice}</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;">
+                <input type="checkbox" ${item.enabled ? 'checked' : ''} onchange="toggleAssetEnabled('${item.symbol}', this.checked)" />
+                <span>Active</span>
+              </label>
+              <button class="btn btn-danger" style="padding: 2px 8px; font-size: 11px;" onclick="removeRegisteredAsset('${item.symbol}')">Delete</button>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        console.error('Error loading registered assets:', err);
+      }
+    }
+
+    async function submitNewAsset() {
+      const symInput = document.getElementById('newAssetSymbol');
+      const clsInput = document.getElementById('newAssetClass');
+      const priceInput = document.getElementById('newAssetPrice');
+      const alert = document.getElementById('assetModalAlert');
+
+      const symbol = symInput.value.trim();
+      const assetClass = clsInput.value;
+      const basePrice = parseFloat(priceInput.value);
+
+      if (!symbol) {
+        alert.style.display = 'block';
+        alert.style.background = 'rgba(239, 68, 68, 0.15)';
+        alert.style.color = 'var(--red)';
+        alert.innerText = 'Symbol ticker is required.';
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/assets', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ symbol, assetClass, basePrice })
+        });
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+
+        alert.style.display = 'block';
+        alert.style.background = 'rgba(16, 185, 129, 0.15)';
+        alert.style.color = 'var(--green)';
+        alert.innerText = `✓ Successfully added dynamic asset ${symbol}!`;
+
+        symInput.value = '';
+        loadRegisteredAssets();
+        loadMtfMatrix();
+      } catch (err) {
+        alert.style.display = 'block';
+        alert.style.background = 'rgba(239, 68, 68, 0.15)';
+        alert.style.color = 'var(--red)';
+        alert.innerText = 'Error adding asset: ' + err.message;
+      }
+    }
+
+    async function toggleAssetEnabled(symbol, enabled) {
+      try {
+        await fetch('/api/assets/toggle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ symbol, enabled })
+        });
+        loadMtfMatrix();
+      } catch (err) {
+        console.error('Error toggling asset:', err);
+      }
+    }
+
+    async function removeRegisteredAsset(symbol) {
+      if (!confirm(`Are you sure you want to remove ${symbol} from the platform?`)) return;
+      try {
+        await fetch(`/api/assets/${encodeURIComponent(symbol)}`, { method: 'DELETE' });
+        loadRegisteredAssets();
+        loadMtfMatrix();
+      } catch (err) {
+        console.error('Error removing asset:', err);
       }
     }
 

@@ -7,15 +7,16 @@ import { CustomPlaybookRuleset } from '../src/strategies/playbook-parser.js';
 import { createServer } from '../src/server/server.js';
 import { AssetClass, TimeFrame } from '../src/core/types.js';
 
-const portfolio = new PortfolioTracker(100000, 'USD');
+const startingCash = 25000;
+const portfolio = new PortfolioTracker(startingCash, 'USD');
 const riskManager = new RiskManager({
   maxPositionSizeUsd: 15000,
   maxDrawdownPercent: 8.0,
   riskPerTradePercent: 1.5,
   dailyLossLimitUsd: 1500
-}, 100000);
+}, startingCash);
 
-const paperAdapter = new PaperExchangeAdapter('vercel_paper', 'CRYPTO', 100000);
+const paperAdapter = new PaperExchangeAdapter('vercel_paper', 'CRYPTO', startingCash);
 const goldMtf = new MtfTdiSuperTrendStrategy(['XAU/USD'], 'FOREX', { profile: 'GOLD' });
 const cryptoMtf = new MtfTdiSuperTrendStrategy(['BTC/USDT', 'ETH/USDT'], 'CRYPTO');
 const equityMtf = new MtfTdiSuperTrendStrategy(['AAPL', 'TSLA'], 'EQUITY');
