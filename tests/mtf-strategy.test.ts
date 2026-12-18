@@ -52,6 +52,20 @@ describe('MT5 Indicators (MACD SMA, TDI, SuperTrend Plus)', () => {
     assert.equal(st.direction[18], 'DOWN');
     assert.equal(st.direction[candles.length - 1], 'UP');
     assert.ok(st.signal.includes('BUY'), 'Expected a SuperTrend BUY flip signal on reversal');
+    assert.equal(st.upperBand.length, candles.length);
+    assert.equal(st.lowerBand.length, candles.length);
+  });
+
+  it('supports EMA dynamic baseline anchor for tighter indicator alignment', () => {
+    const prices = Array.from({ length: 30 }, (_, i) => 100 + i * 0.5);
+    const candles = makeCandles(prices, 1700000000000, 60000, 2);
+
+    const stHl2 = Indicators.supertrend(candles, 3, 0.75, 'HL2');
+    const stEma = Indicators.supertrend(candles, 3, 0.75, 'EMA', 5);
+
+    const last = candles.length - 1;
+    assert.ok(!isNaN(stEma.value[last]));
+    assert.ok(stEma.lowerBand[last] !== stHl2.lowerBand[last]);
   });
 });
 

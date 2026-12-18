@@ -30,6 +30,8 @@ export interface MtfTdiSuperTrendParams {
   supertrendAtrPeriod: number;
   supertrendMultiplier: number;
   supertrendBarWindow: number;
+  supertrendAnchorType?: 'HL2' | 'EMA' | 'CLOSE';
+  supertrendEmaPeriod?: number;
 
   // Execution & Counter-Trend Rules
   enableTrendScalp: boolean;
@@ -115,6 +117,8 @@ export class MtfTdiSuperTrendStrategy extends BaseStrategy {
       supertrendAtrPeriod: 3,
       supertrendMultiplier: 1.0,
       supertrendBarWindow: 2,
+      supertrendAnchorType: 'HL2',
+      supertrendEmaPeriod: 5,
 
       enableTrendScalp: true,
       enableCounterTrendScalp: true,
@@ -939,7 +943,13 @@ export class MtfTdiSuperTrendStrategy extends BaseStrategy {
       params.tdiVolatilityBandPeriod,
       params.tdiVolatilityBandStdDev
     );
-    const st = Indicators.supertrend(candles, params.supertrendAtrPeriod, params.supertrendMultiplier);
+    const st = Indicators.supertrend(
+      candles,
+      params.supertrendAtrPeriod,
+      params.supertrendMultiplier,
+      params.supertrendAnchorType ?? 'HL2',
+      params.supertrendEmaPeriod ?? 5
+    );
 
     const n = candles.length - 1;
     const currMacd = macd.macdLine[n];

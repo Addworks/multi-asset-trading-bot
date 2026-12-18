@@ -272,22 +272,30 @@ export class Indicators {
   /**
    * SuperTrend Plus - TFLab MT5 Specification
    * Tracks dynamic ATR trailing support/resistance bands and directional flip signals.
+   * Supports custom anchor baselines ('HL2' | 'EMA' | 'CLOSE') to bring trailing lines closer to price/moving averages.
    */
   public static supertrend(
     candles: Candle[],
     atrPeriod: number = 3,
-    multiplier: number = 1.0
+    multiplier: number = 1.0,
+    anchorType: 'HL2' | 'EMA' | 'CLOSE' = 'HL2',
+    emaPeriod: number = 5
   ): {
     value: number[];
     direction: Array<'UP' | 'DOWN' | null>;
     signal: Array<'BUY' | 'SELL' | null>;
+    upperBand: number[];
+    lowerBand: number[];
   } {
     const len = candles.length;
     if (len === 0) {
-      return { value: [], direction: [], signal: [] };
+      return { value: [], direction: [], signal: [], upperBand: [], lowerBand: [] };
     }
 
     const atrValues = Indicators.atr(candles, atrPeriod);
+    const closes = candles.map(c => c.close);
+    const emaValues = anchorType === 'EMA' ? Indicators.ema(closes, emaPeriod) : [];
+
     const finalUpperBand: number[] = new Array(len).fill(NaN);
     const finalLowerBand: number[] = new Array(len).fill(NaN);
     const value: number[] = new Array(len).fill(NaN);
@@ -298,14 +306,22 @@ export class Indicators {
       const atr = atrValues[i];
       if (isNaN(atr)) continue;
 
-      const hl2 = (candles[i].high + candles[i].low) / 2;
-      const basicUpper = hl2 + multiplier * atr;
-      const basicLower = hl2 - multiplier * atr;
+      let basePrice: number;
+      if (anchorType === 'EMA') {
+        basePrice = isNaN(emaValues[i]) ? candles[i].close : emaValues[i];
+      } else if (anchorType === 'CLOSE') {
+        basePrice = candles[i].close;
+      } else {
+        basePrice = (candles[i].high + candles[i].low) / 2;
+      }
+
+      const basicUpper = basePrice + multiplier * atr;
+      const basicLower = basePrice - multiplier * atr;
 
       if (i === 0 || isNaN(finalUpperBand[i - 1])) {
         finalUpperBand[i] = basicUpper;
         finalLowerBand[i] = basicLower;
-        direction[i] = candles[i].close >= hl2 ? 'UP' : 'DOWN';
+        direction[i] = candles[i].close >= basePrice ? 'UP' : 'DOWN';
         value[i] = direction[i] === 'UP' ? finalLowerBand[i] : finalUpperBand[i];
         continue;
       }
@@ -338,6 +354,6 @@ export class Indicators {
       }
     }
 
-    return { value, direction, signal };
+    return { value, direction, signal, upperBand: finalUpperBand, lowerBand: finalLowerBand };
   }
 }
