@@ -305,23 +305,25 @@ export class MtfTdiSuperTrendStrategy extends BaseStrategy {
     const m5Eval = stages['5m'];
     const m1Eval = stages['1m'];
 
+    // D1 follows ONLY MACD
     const d1Trend = d1Eval.macdBias;
-    const h4FollowsBuy = h4Eval.macdBias === 'BUY' || h4Eval.macdTwist === 'BUY';
     const h1FollowsBuy = h1Eval.macdBias === 'BUY' || h1Eval.macdTwist === 'BUY';
-    const h4FollowsSell = h4Eval.macdBias === 'SELL' || h4Eval.macdTwist === 'SELL';
     const h1FollowsSell = h1Eval.macdBias === 'SELL' || h1Eval.macdTwist === 'SELL';
 
     const h4h1Aligned: 'BUY' | 'SELL' | 'DIVERGENT' =
-      (d1Trend === 'BUY' && h4FollowsBuy && h1FollowsBuy) ? 'BUY' :
-      (d1Trend === 'SELL' && h4FollowsSell && h1FollowsSell) ? 'SELL' :
+      (d1Trend === 'BUY' && h1FollowsBuy) ? 'BUY' :
+      (d1Trend === 'SELL' && h1FollowsSell) ? 'SELL' :
       'DIVERGENT';
 
     d1Eval.passedBuy = d1Trend === 'BUY';
     d1Eval.passedSell = d1Trend === 'SELL';
-    h4Eval.passedBuy = h4FollowsBuy;
-    h4Eval.passedSell = h4FollowsSell;
+    // H4 and M5 are no longer required for evaluation; mark as passed based on direction alignment
+    h4Eval.passedBuy = true;
+    h4Eval.passedSell = true;
     h1Eval.passedBuy = h1FollowsBuy;
     h1Eval.passedSell = h1FollowsSell;
+    m5Eval.passedBuy = true;
+    m5Eval.passedSell = true;
 
     // M15 Horizontal & Vertical Reference Anchor
     const m15Last = m15Candles[m15Candles.length - 1];
@@ -348,32 +350,9 @@ export class MtfTdiSuperTrendStrategy extends BaseStrategy {
       }
     }
 
-    const m15TdiBuy =
-      (m15Eval.tdiSignal === 'CROSS_BELOW_YELLOW' || m15Eval.tdiSignal === 'CROSS_ABOVE_YELLOW' || m15Eval.tdiPriceLine > m15Eval.tdiSignalLine) &&
-      m15Eval.tdiPriceLine <= m15Eval.tdiYellowLine + 5;
-    const m15TdiSell =
-      (m15Eval.tdiSignal === 'CROSS_ABOVE_YELLOW_BEAR' || m15Eval.tdiSignal === 'CROSS_BELOW_YELLOW_BEAR' || m15Eval.tdiPriceLine < m15Eval.tdiSignalLine) &&
-      m15Eval.tdiPriceLine >= m15Eval.tdiYellowLine - 5;
-
-    m15Eval.passedBuy = m15MacdBuy && m15Eval.supertrendDir === 'UP' && m15TdiBuy;
-    m15Eval.passedSell = m15MacdSell && m15Eval.supertrendDir === 'DOWN' && m15TdiSell;
-
-    // M5 Confirmation
-    const m5Last = m5Candles[m5Candles.length - 1];
-    const m5CloseAboveM15 = state.m15HorizontalLine !== null ? m5Last.close > state.m15HorizontalLine : true;
-    const m5CloseBelowM15 = state.m15HorizontalLine !== null ? m5Last.close < state.m15HorizontalLine : true;
-
-    m5Eval.passedBuy =
-      (m5Eval.macdPreTwist === 'BUY' || m5Eval.macdTwist === 'BUY' || m5Eval.macdBias === 'BUY') &&
-      (m5Eval.supertrendSignal === 'BUY' || m5Eval.supertrendDir === 'UP') &&
-      m5CloseAboveM15 &&
-      (m5Eval.tdiSignal === 'CROSS_ABOVE_YELLOW' || m5Eval.tdiPriceLine > m5Eval.tdiYellowLine);
-
-    m5Eval.passedSell =
-      (m5Eval.macdPreTwist === 'SELL' || m5Eval.macdTwist === 'SELL' || m5Eval.macdBias === 'SELL') &&
-      (m5Eval.supertrendSignal === 'SELL' || m5Eval.supertrendDir === 'DOWN') &&
-      m5CloseBelowM15 &&
-      (m5Eval.tdiSignal === 'CROSS_BELOW_YELLOW_BEAR' || m5Eval.tdiPriceLine < m5Eval.tdiYellowLine);
+    // M15 uses MACD twist + SuperTrend (TDI condition removed for M15)
+    m15Eval.passedBuy = m15MacdBuy && m15Eval.supertrendDir === 'UP';
+    m15Eval.passedSell = m15MacdSell && m15Eval.supertrendDir === 'DOWN';
 
     // M1 Execution
     const m1CloseAboveM15 = state.m15HorizontalLine !== null ? candle.close > state.m15HorizontalLine : true;
@@ -401,7 +380,7 @@ export class MtfTdiSuperTrendStrategy extends BaseStrategy {
     let activeSetup: MtfChecklistSnapshot['activeSetup'] = 'NONE';
 
     if (params.enableTrendScalp) {
-      if (d1Eval.passedBuy && h4h1Aligned === 'BUY' && m15Eval.passedBuy && m5Eval.passedBuy && m1Eval.passedBuy) {
+      if (d1Eval.passedBuy && h1Eval.passedBuy && m15Eval.passedBuy && m1Eval.passedBuy) {
         activeSetup = 'TREND_BUY';
         state.m1TdiWasOversold = false;
         const stopLoss = state.m15HorizontalLine
@@ -414,7 +393,7 @@ export class MtfTdiSuperTrendStrategy extends BaseStrategy {
           assetClass: this.assetClass,
           action: 'BUY',
           confidence: 0.92,
-          reason: `Gold MTF Scalp BUY [6/6]: D1/H4/H1 Bullish, M15 H-Line ${state.m15HorizontalLine?.toFixed(2)}, M5 Pre-Twist + Close Above, M1 TDI Oversold Cross Yellow`,
+          reason: `Gold MTF Scalp BUY: D1/H1 Bullish (MACD), M15 H-Line ${state.m15HorizontalLine?.toFixed(2)}, M1 TDI Oversold Cross Yellow`,
           targetPrice: candle.close,
           stopLoss,
           takeProfit,
@@ -428,7 +407,7 @@ export class MtfTdiSuperTrendStrategy extends BaseStrategy {
           },
           meta: { profile: 'GOLD', setupType: 'TREND_BUY', m15HorizontalLine: state.m15HorizontalLine }
         };
-      } else if (d1Eval.passedSell && h4h1Aligned === 'SELL' && m15Eval.passedSell && m5Eval.passedSell && m1Eval.passedSell) {
+      } else if (d1Eval.passedSell && h1Eval.passedSell && m15Eval.passedSell && m1Eval.passedSell) {
         activeSetup = 'TREND_SELL';
         state.m1TdiWasOverbought = false;
         const stopLoss = state.m15HorizontalLine
@@ -441,7 +420,7 @@ export class MtfTdiSuperTrendStrategy extends BaseStrategy {
           assetClass: this.assetClass,
           action: 'SELL',
           confidence: 0.92,
-          reason: `Gold MTF Scalp SELL [6/6]: D1/H4/H1 Bearish, M15 H-Line ${state.m15HorizontalLine?.toFixed(2)}, M5 Confirm + Close Below, M1 TDI Overbought Cross Yellow`,
+          reason: `Gold MTF Scalp SELL: D1/H1 Bearish (MACD), M15 H-Line ${state.m15HorizontalLine?.toFixed(2)}, M1 TDI Overbought Cross Yellow`,
           targetPrice: candle.close,
           stopLoss,
           takeProfit,
