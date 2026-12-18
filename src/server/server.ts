@@ -130,8 +130,15 @@ export function createServer(context: ServerContext) {
         candles = await adapter.fetchCandles(symbol, timeframe, limit);
       }
 
+      const atrPeriod = Math.max(1, parseInt(String(req.query.supertrendAtr || '3'), 10));
+      const multiplier = Math.max(0.1, parseFloat(String(req.query.supertrendMult || '1.0')));
+      const anchorType = (['HL2', 'EMA', 'CLOSE'].includes(String(req.query.supertrendAnchor).toUpperCase())
+        ? String(req.query.supertrendAnchor).toUpperCase()
+        : 'HL2') as 'HL2' | 'EMA' | 'CLOSE';
+      const emaPeriod = Math.max(1, parseInt(String(req.query.supertrendEma || '5'), 10));
+
       const closes = candles.map(c => c.close);
-      const supertrend = Indicators.supertrend(candles, 10, 3.0);
+      const supertrend = Indicators.supertrend(candles, atrPeriod, multiplier, anchorType, emaPeriod);
       const macd = Indicators.macd(closes, 12, 26, 9, 'SMA');
       const tdi = Indicators.tdi(closes, 13, 2, 7, 34, 1.6185);
 

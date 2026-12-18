@@ -815,6 +815,30 @@
               <input type="checkbox" id="chkSuperTrend" checked onchange="renderCandleOverlays()" />
               <span>SuperTrend</span>
             </label>
+            <!-- SuperTrend Fine-Tuning Controls -->
+            <div style="display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.04); border: 1px solid var(--card-border); border-radius: 6px; padding: 2px 8px; font-size: 11px;">
+              <span style="color: var(--accent); font-weight: 600;">ST Settings:</span>
+              <label style="display: inline-flex; align-items: center; gap: 3px;" title="ATR Period">
+                ATR:
+                <input type="number" id="stAtrPeriod" value="3" min="1" max="50" style="width: 38px; background: #0b0e14; border: 1px solid var(--card-border); border-radius: 4px; color: #fff; font-size: 11px; text-align: center; padding: 2px;" onchange="loadInstrumentChart()" />
+              </label>
+              <label style="display: inline-flex; align-items: center; gap: 3px;" title="Multiplier">
+                Mult:
+                <input type="number" id="stMultiplier" value="1.0" step="0.1" min="0.1" max="10" style="width: 44px; background: #0b0e14; border: 1px solid var(--card-border); border-radius: 4px; color: #fff; font-size: 11px; text-align: center; padding: 2px;" onchange="loadInstrumentChart()" />
+              </label>
+              <label style="display: inline-flex; align-items: center; gap: 3px;" title="Baseline Anchor">
+                Anchor:
+                <select id="stAnchorType" style="background: #0b0e14; border: 1px solid var(--card-border); border-radius: 4px; color: #fff; font-size: 11px; padding: 2px;" onchange="toggleStEmaPeriodInput(); loadInstrumentChart();">
+                  <option value="HL2">HL2 (Mid)</option>
+                  <option value="EMA">EMA (Tight)</option>
+                  <option value="CLOSE">Close</option>
+                </select>
+              </label>
+              <label id="lblStEmaPeriod" style="display: none; align-items: center; gap: 3px;" title="EMA Period">
+                EMA:
+                <input type="number" id="stEmaPeriod" value="5" min="1" max="50" style="width: 38px; background: #0b0e14; border: 1px solid var(--card-border); border-radius: 4px; color: #fff; font-size: 11px; text-align: center; padding: 2px;" onchange="loadInstrumentChart()" />
+              </label>
+            </div>
             <label class="overlay-check">
               <input type="checkbox" id="chkM15HLine" checked onchange="renderCandleOverlays()" />
               <span>M15 H-Line</span>
@@ -2816,12 +2840,25 @@ NB. counter trend +/- 1000 points`
       return rows;
     }
 
+    function toggleStEmaPeriodInput() {
+      const anchor = document.getElementById('stAnchorType')?.value;
+      const lbl = document.getElementById('lblStEmaPeriod');
+      if (lbl) {
+        lbl.style.display = anchor === 'EMA' ? 'inline-flex' : 'none';
+      }
+    }
+
     async function loadInstrumentChart() {
       const symbol = document.getElementById('chartSymbolInput').value.trim() || 'BTC/USDT';
       const assetClass = document.getElementById('chartAssetClass').value;
 
       try {
-        const res = await fetch(`/api/candles?symbol=${encodeURIComponent(symbol)}&assetClass=${encodeURIComponent(assetClass)}&timeframe=${encodeURIComponent(currentChartTf)}&limit=140`);
+        const stAtr = document.getElementById('stAtrPeriod')?.value || '3';
+        const stMult = document.getElementById('stMultiplier')?.value || '1.0';
+        const stAnchor = document.getElementById('stAnchorType')?.value || 'HL2';
+        const stEma = document.getElementById('stEmaPeriod')?.value || '5';
+
+        const res = await fetch(`/api/candles?symbol=${encodeURIComponent(symbol)}&assetClass=${encodeURIComponent(assetClass)}&timeframe=${encodeURIComponent(currentChartTf)}&limit=140&supertrendAtr=${encodeURIComponent(stAtr)}&supertrendMult=${encodeURIComponent(stMult)}&supertrendAnchor=${encodeURIComponent(stAnchor)}&supertrendEma=${encodeURIComponent(stEma)}`);
         const payload = await res.json();
         if (payload.error) throw new Error(payload.error);
         lastChartPayload = payload;
