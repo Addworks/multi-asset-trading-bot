@@ -103,30 +103,44 @@ TDI oversold the crossover yellow line Entry`;
 
 export const DEFAULT_GOLD_PLAYBOOK_TEXT = `Scalping BUY
 D1 MACD trend Buy
-H4 - H1 Must follow trend Buy
+H1 Must follow trend Buy
 M15 MACD twist from bottom to top Buy
 Super trend signal mark Vertical and Horizontal lines on M15
-TDI crossover below Yellow line
-M5 MACD 5 lines before twist confirmation
-Super trend signal candle close above M15 Horizontal Line BUY
-TDI crossover yellow line BUY
 M1 MACD twist BUY
 Super trend signal candle close above M15 Horizontal Line
 Entry TDI oversold then crossover yellow line
 
 Scalping SELL
 D1 MACD trend Sell
-H4 - H1 MACD signal or twist to follow trend Sell
+H1 MACD signal or twist to follow trend Sell
 M15 MACD signalling Sell signal line
 Super trend signal mark Vertical and Horizontal lines on M15
-TDI crossover above Yellow line
-M5 MACD 5 lines before twist confirmation
-Super trend signal candle close below M15 Horizontal Line Sell
-TDI crossover yellow line Sell
 M1 MACD signal sell
 Super trend signal candle close below M15 Horizontal Line
 Entry TDI overbought then crossover yellow line
 NB. counter trend +/- 1000 points`;
+
+export const DEFAULT_SUPERTREND_REVERSAL_PLAYBOOK_TEXT = `D1 - BUY
+Super trend signal buy TREND
+
+M15 Super trend signal buy to follow TREND
+
+M1 Super trend signal buy place buy order
+close buy order when super trend signal sell
+then counter trend place sell order
+close counter trend sell order when super trend signal buy
+place buy order after counter trend when super trend signal buy
+
+D1 - SELL
+Super trend signal sell TREND
+
+M15 Super trend signal sell to follow TREND
+
+M1 Super trend signal sell place sell order
+close sell order when super trend signal buy
+then counter trend place buy order
+close counter trend buy order when super trend signal sell
+place sell order after counter trend when super trend signal sell`;
 
 export class PlaybookParser {
   private static readonly TF_TOKEN_MAP: Record<string, TimeFrame> = {

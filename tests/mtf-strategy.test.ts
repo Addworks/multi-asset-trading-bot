@@ -251,4 +251,25 @@ describe('TimeframeAggregator & MtfTdiSuperTrendStrategy', () => {
     assert.equal(snap!.h4h1Aligned, 'SELL');
     assert.ok(sellSignal !== null, `Expected FOREX_STOCKS SELL signal, got score=${snap!.sellScore}/6`);
   });
+
+  it('parses and compiles SuperTrend Reversal Playbook (Playbook #1)', () => {
+    const rawText = `D1. - BUY
+Super trend signal buy TREND
+
+M15 Super trend signal buy to follow TREND
+
+M1 Super trend signal buy place buy order
+close buy order when super trend signal sell
+then counter trend place sell order
+close counter trend sell order when super trend signal buy
+place buy order after counter trend when super trend signal buy`;
+
+    const strategy = new MtfTdiSuperTrendStrategy(['XAU/USD'], 'FOREX');
+    const ruleset = strategy.setCustomPlaybook(rawText, 'Playbook #1 SuperTrend Reversal');
+
+    assert.equal(ruleset.name, 'Playbook #1 SuperTrend Reversal');
+    assert.equal(ruleset.buy['1d'].supertrend, 'BUY');
+    assert.equal(ruleset.buy['15m'].supertrend, 'BUY');
+    assert.equal(ruleset.buy['1m'].supertrend, 'BUY');
+  });
 });
