@@ -900,11 +900,11 @@
         </div>
       </div>
 
-      <!-- Multi-Timeframe Confluence Matrix (D1 -> H4 -> H1 -> M15 -> M5 -> M1) -->
+      <!-- Multi-Timeframe Confluence Matrix (D1 -> M15 -> M1) -->
       <div class="card" style="margin-bottom: 24px;">
         <div class="section-title">
-          <span>📊 Multi-Timeframe Strategy Matrix (MACD + TDI + SuperTrend)</span>
-          <span style="font-size: 11px; color: var(--text-muted);">D1 ➔ H4/H1 Trend ➔ M15 H-Line Anchor ➔ M5 Pre-Twist ➔ M1 TDI Entry</span>
+          <span>📊 Multi-Timeframe Strategy Matrix (SuperTrend Reversal & MTF Confluence)</span>
+          <span style="font-size: 11px; color: var(--text-muted);">D1 Trend (SuperTrend / MACD) ➔ M15 Alignment & H-Line ➔ M1 Trigger & Counter-Trend Reversal</span>
         </div>
         <div style="overflow-x: auto;">
           <table>
@@ -913,17 +913,15 @@
                 <th>Symbol</th>
                 <th>Price</th>
                 <th>D1 Trend</th>
-                <th>H4 / H1</th>
-                <th>M15 Anchor & H-Line</th>
-                <th>M5 Confirm</th>
-                <th>M1 Trigger (TDI)</th>
+                <th>M15 ST Alignment & H-Line</th>
+                <th>M1 ST Trigger & Order Action</th>
                 <th>Score</th>
-                <th>Setup</th>
+                <th>Setup / Signal</th>
               </tr>
             </thead>
             <tbody id="mtfMatrixBody">
               <tr>
-                <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 20px;">
+                <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 20px;">
                   Awaiting multi-timeframe indicator ticks...
                 </td>
               </tr>
@@ -2559,50 +2557,51 @@ place sell order after counter trend when super trend signal sell`
       });
 
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:var(--text-muted); padding:20px;">Awaiting multi-timeframe indicator ticks...</td></tr>`;
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:20px;">Awaiting multi-timeframe indicator ticks...</td></tr>';
         return;
       }
 
       tbody.innerHTML = filtered.map(s => {
         const d1 = s.stages?.['1d'];
-        const h4 = s.stages?.['4h'];
-        const h1 = s.stages?.['1h'];
         const m15 = s.stages?.['15m'];
-        const m5 = s.stages?.['5m'];
         const m1 = s.stages?.['1m'];
         const decimals = s.currentPrice < 10 ? 4 : 2;
-        const hLineStr = s.m15HorizontalLine ? `$${s.m15HorizontalLine.toFixed(decimals)}` : '-';
+        const hLineStr = s.m15HorizontalLine ? '$' + s.m15HorizontalLine.toFixed(decimals) : '-';
         const bestDir = s.buyScore >= s.sellScore ? 'BUY' : 'SELL';
         const bestScore = Math.max(s.buyScore, s.sellScore);
         const assetClass = inferAssetFromSymbol(s.symbol);
-        const profileLabel = s.profile === 'GOLD' ? (assetClass === 'COMMODITY' ? 'COMMODITY' : 'GOLD/SCALP') : (assetClass === 'EQUITY' ? 'EQUITY' : 'FX/STOCK');
-        const d1HistTag = s.profile === 'FOREX_STOCKS' && d1 ? ` <span style="font-size:10px; color:var(--text-muted);">${d1.macdValue < 0 ? 'Hist<0' : 'Hist>0'}</span>` : '';
+        const profileLabel = s.profile === 'GOLD' ? (assetClass === 'COMMODITY' ? 'COMMODITY' : 'GOLD/SCALP') : (s.profile === 'CUSTOM' ? 'PLAYBOOK #1' : (assetClass === 'EQUITY' ? 'EQUITY' : 'FX/STOCK'));
 
-        return `
-          <tr>
-            <td>
-              <strong class="symbol-link" title="View Candlestick Chart" onclick="viewSymbolChart('${s.symbol}', '${inferAssetFromSymbol(s.symbol)}')">${s.symbol} 📈</strong>
-              <div style="font-size:10px; color:var(--accent); margin-top:2px;">${profileLabel}</div>
-            </td>
-            <td>$${s.currentPrice.toFixed(decimals)}</td>
-            <td>${fmtBadge(s.d1Trend, s.d1Trend)}${d1HistTag}</td>
-            <td>${fmtBadge(s.h4h1Aligned, s.h4h1Aligned)} <span style="font-size:10px; color:var(--text-muted);">${h4?.macdBias || ''}/${h1?.macdBias || ''}</span></td>
-            <td>
-              <div>${fmtBadge(m15?.supertrendDir || '-', m15?.supertrendDir === 'UP' ? 'BUY' : m15?.supertrendDir === 'DOWN' ? 'SELL' : 'NEUTRAL')} <span style="font-size:11px;">H-Line: <strong>${hLineStr}</strong></span></div>
-              <div style="font-size:10px; color:var(--text-muted); margin-top:2px;">TDI: ${m15?.tdiSignal || '-'}</div>
-            </td>
-            <td>
-              <div>${fmtBadge(m5?.macdPreTwist ? 'PRE-' + m5.macdPreTwist : (m5?.macdTwist || m5?.macdBias || '-'), m5?.passedBuy ? 'BUY' : m5?.passedSell ? 'SELL' : 'NEUTRAL')}</div>
-              <div style="font-size:10px; color:var(--text-muted); margin-top:2px;">ST: ${m5?.supertrendDir || '-'} | TDI: ${m5?.tdiPriceLine ?? '-'}</div>
-            </td>
-            <td>
-              <div>${fmtBadge(m1?.tdiSignal || '-', m1?.passedBuy ? 'BUY' : m1?.passedSell ? 'SELL' : 'NEUTRAL')}</div>
-              <div style="font-size:10px; color:var(--text-muted); margin-top:2px;">RSI/P: ${m1?.tdiPriceLine ?? '-'} vs Y: ${m1?.tdiYellowLine ?? '-'}</div>
-            </td>
-            <td>${fmtBadge(`${bestDir} ${bestScore}/6`, bestDir)}</td>
-            <td>${s.activeSetup !== 'NONE' ? fmtBadge(s.activeSetup, s.activeSetup.includes('BUY') ? 'BUY' : 'SELL') : '<span style="color:var(--text-muted); font-size:11px;">Scanning</span>'}</td>
-          </tr>
-        `;
+        const d1Badge = d1?.supertrendDir
+          ? fmtBadge('ST: ' + d1.supertrendDir, d1.supertrendDir === 'UP' ? 'BUY' : 'SELL')
+          : fmtBadge(s.d1Trend, s.d1Trend);
+
+        const m15Badge = m15?.supertrendDir
+          ? fmtBadge('ST: ' + m15.supertrendDir, m15.supertrendDir === 'UP' ? 'BUY' : 'SELL')
+          : fmtBadge(m15?.supertrendSignal || '-', m15?.supertrendDir === 'UP' ? 'BUY' : 'SELL');
+
+        let m1ActionLabel = 'Scanning ST';
+        let m1ActionType = 'NEUTRAL';
+        if (m1?.supertrendSignal) {
+          m1ActionLabel = 'ST Signal: ' + m1.supertrendSignal;
+          m1ActionType = m1.supertrendSignal;
+        } else if (m1?.supertrendDir) {
+          m1ActionLabel = 'ST Trend: ' + m1.supertrendDir;
+          m1ActionType = m1.supertrendDir === 'UP' ? 'BUY' : 'SELL';
+        }
+
+        return '<tr>' +
+          '<td><strong class="symbol-link" title="View Candlestick Chart" onclick="viewSymbolChart(\'' + s.symbol + '\', \'' + inferAssetFromSymbol(s.symbol) + '\')">' + s.symbol + ' 📈</strong>' +
+          '<div style="font-size:10px; color:var(--accent); margin-top:2px;">' + profileLabel + '</div></td>' +
+          '<td>$' + s.currentPrice.toFixed(decimals) + '</td>' +
+          '<td>' + d1Badge + '</td>' +
+          '<td><div>' + m15Badge + ' <span style="font-size:11px;">H-Line: <strong>' + hLineStr + '</strong></span></div>' +
+          '<div style="font-size:10px; color:var(--text-muted); margin-top:2px;">ST Bias: ' + (m15?.supertrendDir || '-') + '</div></td>' +
+          '<td><div>' + fmtBadge(m1ActionLabel, m1ActionType) + '</div>' +
+          '<div style="font-size:10px; color:var(--text-muted); margin-top:2px;">RSI/P: ' + (m1?.tdiPriceLine ?? '-') + ' | ST Dir: ' + (m1?.supertrendDir ?? '-') + '</div></td>' +
+          '<td>' + fmtBadge(bestDir + ' ' + bestScore + '/6', bestDir) + '</td>' +
+          '<td>' + (s.activeSetup !== 'NONE' ? fmtBadge(s.activeSetup, s.activeSetup.includes('BUY') ? 'BUY' : 'SELL') : '<span style="color:var(--text-muted); font-size:11px;">Scanning</span>') + '</td>' +
+        '</tr>';
       }).join('');
     }
 
